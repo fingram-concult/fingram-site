@@ -9,6 +9,7 @@
     "postbuild": "pagefind --site dist",
     "preview": "astro preview",
     "indicators": "node scripts/fetch-indicators.mjs",
+    "indicators:check": "node scripts/check-freshness.mjs",
     "indicators:backfill": "node scripts/fetch-indicators.mjs --backfill=30",
     "indicators:json": "node scripts/fetch-indicators.mjs --json"
   },
