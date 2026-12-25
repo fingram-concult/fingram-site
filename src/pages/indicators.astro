@@ -183,10 +183,13 @@ for (const card of cards) {
     const subEl = document.getElementById('ind-chart-sub');
     const bodyEl = document.getElementById('ind-chart-body');
     const statsEl = document.getElementById('ind-chart-stats');
-    const rangeButtons = [...dialog.querySelectorAll('[data-range]')];
+    const periodsEl = dialog.querySelector('.ind-dialog__periods');
 
     let currentId = null;
-    let currentRange = 365;
+    let currentRange = null;
+    let chart = null;
+
+    const DAY = 864e5;
 
     const toDate = (d) => new Date(`${d.length === 7 ? `${d}-01` : d}T00:00:00Z`);
     const nf = (v, digits) =>
@@ -203,14 +206,67 @@ for (const card of cards) {
       return dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     }
 
+    const RANGE_SETS = {
+      day: {
+        fallback: 365,
+        options: [
+          [30, '1 месяц'],
+          [365, '1 год'],
+          [1825, '5 лет'],
+          [0, 'всё'],
+        ],
+      },
+      month: {
+        fallback: 1095,
+        options: [
+          [365, '1 год'],
+          [1095, '3 года'],
+          [1825, '5 лет'],
+          [0, 'всё'],
+        ],
+      },
+      year: {
+        fallback: 0,
+        options: [
+          [3650, '10 лет'],
+          [7300, '20 лет'],
+          [0, 'всё'],
+        ],
+      },
+    };
+
+    function stepKind(points) {
+      if (points.length < 3) return 'day';
+      const gaps = [];
+      const limit = Math.min(points.length, 60);
+      for (let i = points.length - limit + 1; i < points.length; i += 1) {
+        gaps.push((toDate(points[i][0]) - toDate(points[i - 1][0])) / DAY);
+      }
+      gaps.sort((a, b) => a - b);
+      const median = gaps[Math.floor(gaps.length / 2)];
+      if (median <= 4) return 'day';
+      if (median <= 45) return 'month';
+      return 'year';
+    }
+
+    function buildPeriods(kind, active) {
+      const set = RANGE_SETS[kind] || RANGE_SETS.day;
+      periodsEl.innerHTML = set.options
+        .map(
+          ([days, label]) =>
+            `<button type="button" data-range="${days}"${days === active ? ' class="is-active" aria-pressed="true"' : ''}>${label}</button>`,
+        )
+        .join('');
+    }
+
     function sliceRange(points, days) {
       if (!days || points.length < 2) return points;
       const last = toDate(points[points.length - 1][0]);
-      const cutoff = new Date(last.getTime() - days * 24 * 60 * 60 * 1000);
+      const cutoff = new Date(last.getTime() - days * DAY);
       return points.filter((point) => toDate(point[0]) >= cutoff);
     }
 
-    function draw(points, cfg) {
+    function draw(points, cfg, useLog) {
       const W = Math.max(Math.round(bodyEl.clientWidth || 760), 320);
       const H = 320;
       const padL = 14;
@@ -220,16 +276,23 @@ for (const card of cards) {
       const values = points.map((point) => point[1]);
       const min = Math.min(...values);
       const max = Math.max(...values);
-      const span = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
-      const xFor = (i) => padL + (i / (points.length - 1)) * (W - padL - padR);
-      const yFor = (v) => padT + (1 - (v - min) / span) * (H - padT - padB);
+      const flat = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
+      const safe = (value) => Math.max(value, 1e-9);
+      const logMin = Math.log(safe(min));
+      const logMax = Math.log(safe(max));
+      const logSpan = logMax - logMin || 1;
+      const xFor = (i) => padL + (points.length > 1 ? i / (points.length - 1) : 0) * (W - padL - padR);
+      const yFor = (value) => {
+        if (useLog) return padT + (1 - (Math.log(safe(value)) - logMin) / logSpan) * (H - padT - padB);
+        return padT + (1 - (value - min) / flat) * (H - padT - padB);
+      };
       const coords = points.map((point, i) => [xFor(i), yFor(point[1])]);
       const line = coords
         .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
         .join(' ');
       const area = `${line} L${xFor(points.length - 1).toFixed(1)},${H - padB} L${padL},${H - padB} Z`;
       const baseY = yFor(points[0][1]);
-      const gridValues = [max, (max + min) / 2, min];
+      const gridValues = useLog ? [max, Math.sqrt(min * max), min] : [max, (max + min) / 2, min];
       const grid = gridValues
         .map(
           (v) =>
@@ -240,28 +303,101 @@ for (const card of cards) {
       const startLabel = dateLabel(points[0][0]);
       const endLabel = dateLabel(points[points.length - 1][0]);
 
-      return `
+      const html = `
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График ${cfg.label}">
           ${grid}
           <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${W - padR}" y2="${baseY.toFixed(1)}" class="baseline" />
           <path d="${area}" class="area" />
           <path d="${line}" class="line" />
           <circle cx="${coords[coords.length - 1][0].toFixed(1)}" cy="${coords[coords.length - 1][1].toFixed(1)}" r="4" class="dot" />
+          <g class="hover" style="display:none">
+            <line class="crosshair" y1="${padT}" y2="${H - padB}" x1="0" x2="0" />
+            <circle class="hover-dot" r="4.5" cx="0" cy="0" />
+          </g>
           <text x="${padL}" y="${H - 6}" class="axis">${startLabel}</text>
           <text x="${W - padR}" y="${H - 6}" class="axis end">${endLabel}</text>
-        </svg>`;
+        </svg>
+        <div class="ind-tip" hidden><span class="ind-tip__date"></span><span class="ind-tip__value"></span></div>`;
+
+      chart = { points, coords, W, H, cfg, kind: stepKind(points) };
+      bodyEl.innerHTML = html;
+      attachHover();
+    }
+
+    function attachHover() {
+      const svg = bodyEl.querySelector('svg');
+      const tip = bodyEl.querySelector('.ind-tip');
+      if (!svg || !tip || !chart) return;
+      const group = svg.querySelector('.hover');
+      const crosshair = group.querySelector('.crosshair');
+      const dot = group.querySelector('.hover-dot');
+      const dateEl = tip.querySelector('.ind-tip__date');
+      const valueEl = tip.querySelector('.ind-tip__value');
+      const { points, coords, W, H, cfg } = chart;
+
+      const hide = () => {
+        group.style.display = 'none';
+        tip.hidden = true;
+      };
+
+      const show = (event) => {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const x = ((event.clientX - rect.left) / rect.width) * W;
+        let index = 0;
+        let best = Infinity;
+        for (let i = 0; i < coords.length; i += 1) {
+          const distance = Math.abs(coords[i][0] - x);
+          if (distance < best) {
+            best = distance;
+            index = i;
+          }
+        }
+        const [px, py] = coords[index];
+        crosshair.setAttribute('x1', px.toFixed(1));
+        crosshair.setAttribute('x2', px.toFixed(1));
+        dot.setAttribute('cx', px.toFixed(1));
+        dot.setAttribute('cy', py.toFixed(1));
+        group.style.display = '';
+
+        const date = points[index][0];
+        dateEl.textContent =
+          chart.kind === 'year' && date.length >= 4 ? `${date.slice(0, 4)} год` : dateLabel(date);
+        valueEl.textContent = `${nf(points[index][1], cfg.digits)} ${cfg.unit}`;
+
+        const left = (px / W) * rect.width;
+        const top = (py / H) * rect.height;
+        tip.hidden = false;
+        const half = tip.offsetWidth / 2;
+        const minLeft = half + 2;
+        const maxLeft = rect.width - half - 2;
+        tip.style.left = `${Math.min(Math.max(left, minLeft), Math.max(maxLeft, minLeft))}px`;
+        tip.style.top = `${Math.max(top - 10, 24)}px`;
+      };
+
+      svg.addEventListener('pointermove', show);
+      svg.addEventListener('pointerdown', show);
+      svg.addEventListener('pointerleave', hide);
+      svg.addEventListener('pointercancel', hide);
     }
 
     function render() {
       const cfg = CONFIG[currentId];
       const all = (seriesCache && seriesCache[currentId]) || [];
+      const kind = stepKind(all);
+      const set = RANGE_SETS[kind] || RANGE_SETS.day;
+      const allowed = set.options.map((option) => option[0]);
+      if (currentRange === null || !allowed.includes(currentRange)) currentRange = set.fallback;
       const points = sliceRange(all, currentRange);
-      titleEl.textContent = cfg.label;
-      subEl.textContent = cfg.note;
 
-      rangeButtons.forEach((button) => {
-        button.classList.toggle('is-active', Number(button.dataset.range) === currentRange);
-      });
+      titleEl.textContent = cfg.label;
+
+      const min = points.length ? Math.min(...points.map((point) => point[1])) : 0;
+      const max = points.length ? Math.max(...points.map((point) => point[1])) : 0;
+      const useLog = points.length > 1 && min > 0 && max / min >= 15;
+      subEl.textContent = useLog ? `${cfg.note} · логарифмическая шкала` : cfg.note;
+
+      buildPeriods(kind, currentRange);
 
       if (points.length < 2) {
         bodyEl.innerHTML =
@@ -270,7 +406,7 @@ for (const card of cards) {
         return;
       }
 
-      bodyEl.innerHTML = draw(points, cfg);
+      draw(points, cfg, useLog);
 
       const first = points[0][1];
       const last = points[points.length - 1][1];
@@ -280,8 +416,6 @@ for (const card of cards) {
         cfg.points === 'points'
           ? `${change > 0 ? '+' : change < 0 ? '−' : ''}${nf(Math.abs(change), 2)} п.п.`
           : `${change > 0 ? '+' : change < 0 ? '−' : ''}${nf(Math.abs(change), 2)}%`;
-      const min = Math.min(...points.map((point) => point[1]));
-      const max = Math.max(...points.map((point) => point[1]));
       statsEl.textContent =
         `за период ${changeText} · минимум ${nf(min, cfg.digits)} · максимум ${nf(max, cfg.digits)} ` +
         `${cfg.unit} · точек ${points.length} · ${dateLabel(points[0][0])} — ${dateLabel(points[points.length - 1][0])}`;
@@ -290,22 +424,17 @@ for (const card of cards) {
     function openChart(id) {
       if (!CONFIG[id]) return;
       currentId = id;
-      currentRange = 365;
+      currentRange = null;
       titleEl.textContent = CONFIG[id].label;
       subEl.textContent = CONFIG[id].note;
       bodyEl.innerHTML = '<div class="ind-dialog__empty">Загружаю историю…</div>';
       statsEl.textContent = '';
-      rangeButtons.forEach((button) => {
-        button.classList.toggle('is-active', Number(button.dataset.range) === currentRange);
-      });
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
 
       loadSeries()
         .then((series) => {
           if (currentId !== id) return;
-          const size = (series[id] || []).length;
-          currentRange = size > 40 ? 365 : 0;
           render();
         })
         .catch(() => {
@@ -328,11 +457,11 @@ for (const card of cards) {
       });
     });
 
-    rangeButtons.forEach((button) => {
-      button.addEventListener('click', () => {
-        currentRange = Number(button.dataset.range);
-        render();
-      });
+    periodsEl.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-range]');
+      if (!button) return;
+      currentRange = Number(button.dataset.range);
+      render();
     });
 
     dialog.querySelector('[data-chart-close]').addEventListener('click', () => dialog.close());
@@ -447,12 +576,53 @@ for (const card of cards) {
 
   .ind-dialog__chart {
     margin-top: 6px;
+    position: relative;
   }
 
   .ind-dialog__chart svg {
     display: block;
     width: 100%;
     height: 320px;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+
+  .ind-dialog__chart :global(.crosshair) {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    opacity: 0.8;
+  }
+
+  .ind-dialog__chart :global(.hover-dot) {
+    fill: var(--accent);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+
+  :global(.ind-tip) {
+    position: absolute;
+    z-index: 2;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 10px 24px rgba(20, 22, 29, 0.12);
+    font-size: 12px;
+    line-height: 1.35;
+    pointer-events: none;
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+  }
+
+  :global(.ind-tip__date) {
+    display: block;
+    color: var(--muted);
+  }
+
+  :global(.ind-tip__value) {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .ind-dialog__chart :global(.line) {
