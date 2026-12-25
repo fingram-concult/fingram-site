@@ -124,6 +124,7 @@ for (const card of cards) {
           <div>
             <h3 id="ind-chart-title">График</h3>
             <p class="ind-dialog__sub" id="ind-chart-sub"></p>
+            <p class="ind-dialog__readout" id="ind-chart-readout" aria-live="polite"></p>
           </div>
           <button type="button" class="ind-dialog__close" data-chart-close aria-label="Закрыть">×</button>
         </div>
@@ -183,6 +184,7 @@ for (const card of cards) {
     const subEl = document.getElementById('ind-chart-sub');
     const bodyEl = document.getElementById('ind-chart-body');
     const statsEl = document.getElementById('ind-chart-stats');
+    const readoutEl = document.getElementById('ind-chart-readout');
     const periodsEl = dialog.querySelector('.ind-dialog__periods');
 
     let currentId = null;
@@ -267,10 +269,13 @@ for (const card of cards) {
     }
 
     function draw(points, cfg, useLog) {
-      const W = Math.max(Math.round(bodyEl.clientWidth || 760), 320);
-      const H = 320;
+      const W = Math.max(Math.round(bodyEl.clientWidth || 760), 280);
+      const mobile = W <= 640;
+      const H = mobile
+        ? Math.max(240, Math.min(Math.round(W * 1.1), Math.round(window.innerHeight * 0.52)))
+        : 320;
       const padL = 14;
-      const padR = 74;
+      const padR = mobile ? 56 : 74;
       const padT = 18;
       const padB = 30;
       const values = points.map((point) => point[1]);
@@ -334,10 +339,13 @@ for (const card of cards) {
       const dateEl = tip.querySelector('.ind-tip__date');
       const valueEl = tip.querySelector('.ind-tip__value');
       const { points, coords, W, H, cfg } = chart;
+      const touch = window.matchMedia('(hover: none)').matches;
 
-      const hide = () => {
+      const hide = (event) => {
+        if (touch) return;
         group.style.display = 'none';
         tip.hidden = true;
+        if (event && event.type === 'pointerleave') readoutEl.textContent = '';
       };
 
       const show = (event) => {
@@ -361,9 +369,17 @@ for (const card of cards) {
         group.style.display = '';
 
         const date = points[index][0];
-        dateEl.textContent =
+        const label =
           chart.kind === 'year' && date.length >= 4 ? `${date.slice(0, 4)} год` : dateLabel(date);
-        valueEl.textContent = `${nf(points[index][1], cfg.digits)} ${cfg.unit}`;
+        const value = `${nf(points[index][1], cfg.digits)} ${cfg.unit}`;
+        dateEl.textContent = label;
+        valueEl.textContent = value;
+        readoutEl.textContent = `${label} · ${value}`;
+
+        if (touch) {
+          tip.hidden = true;
+          return;
+        }
 
         const left = (px / W) * rect.width;
         const top = (py / H) * rect.height;
@@ -391,6 +407,7 @@ for (const card of cards) {
       const points = sliceRange(all, currentRange);
 
       titleEl.textContent = cfg.label;
+      readoutEl.textContent = '';
 
       const min = points.length ? Math.min(...points.map((point) => point[1])) : 0;
       const max = points.length ? Math.max(...points.map((point) => point[1])) : 0;
@@ -538,6 +555,14 @@ for (const card of cards) {
     font-size: 13px;
   }
 
+  .ind-dialog__readout {
+    margin: 4px 0 0;
+    min-height: 20px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
   .ind-dialog__close {
     border: 1px solid var(--border);
     background: transparent;
@@ -579,10 +604,10 @@ for (const card of cards) {
     position: relative;
   }
 
-  .ind-dialog__chart svg {
+  .ind-dialog__chart :global(svg) {
     display: block;
     width: 100%;
-    height: 320px;
+    height: auto;
     cursor: crosshair;
     touch-action: pan-y;
   }
@@ -763,6 +788,26 @@ for (const card of cards) {
     .ind-group__head span {
       display: block;
       margin-top: 2px;
+    }
+
+    .ind-dialog {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      border: 0;
+      border-radius: 0;
+      overflow-y: auto;
+    }
+
+    .ind-dialog__head h3 {
+      font-size: 18px;
+    }
+
+    .ind-dialog__periods {
+      margin: 12px 0 8px;
     }
   }
 </style>
