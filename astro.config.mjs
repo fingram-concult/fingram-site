@@ -3,7 +3,7 @@ import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
   site: 'https://agladkikh.ru',
-  base: '/',
+  base: '/fingram-site',
   trailingSlash: 'ignore',
   build: { assets: 'assets' },
   integrations: [sitemap()],

@@ -153,7 +153,10 @@ for (const card of cards) {
 
   if (configEl && dialog) {
     const CONFIG = JSON.parse(configEl.textContent || '{}');
-    const SERIES_URL = new URL(`${import.meta.env.BASE_URL}indicators-history.json`, window.location.href).href;
+    const SERIES_URL = new URL(
+      `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/indicators-history.json`,
+      window.location.href,
+    ).href;
     let seriesPromise = null;
     let seriesCache = null;
 
