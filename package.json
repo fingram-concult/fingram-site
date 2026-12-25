@@ -1,0 +1,23 @@
+{
+  "name": "fingram-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "postbuild": "pagefind --site dist",
+    "preview": "astro preview",
+    "indicators": "node scripts/fetch-indicators.mjs",
+    "indicators:backfill": "node scripts/fetch-indicators.mjs --backfill=30",
+    "indicators:json": "node scripts/fetch-indicators.mjs --json"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.2.1",
+    "astro": "^5.1.1"
+  },
+  "devDependencies": {
+    "pagefind": "^1.6.0"
+  }
+}

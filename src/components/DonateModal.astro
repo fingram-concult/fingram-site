@@ -1,0 +1,61 @@
+---
+import { SITE } from '../consts';
+---
+<div class="donate-modal" id="donate-modal" aria-hidden="true">
+  <div class="donate-modal-card" role="dialog" aria-modal="true" aria-labelledby="donate-modal-title">
+    <button class="donate-modal-close" type="button" data-donate-close aria-label="Закрыть">×</button>
+    <h3 id="donate-modal-title">Поддержать проект</h3>
+    <p>Если трекер и материалы помогают, можно поблагодарить автора. Спасибо!</p>
+    <iframe data-donate-src={SITE.donate} title="Поддержать проект" loading="lazy"></iframe>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    function ready(fn) {
+      if (document.readyState !== 'loading') fn();
+      else document.addEventListener('DOMContentLoaded', fn);
+    }
+
+    ready(function () {
+      var modal = document.getElementById('donate-modal');
+      if (!modal) return;
+      var frame = modal.querySelector('iframe[data-donate-src]');
+      var lastFocus = null;
+
+      function open() {
+        lastFocus = document.activeElement;
+        if (frame && !frame.getAttribute('src')) {
+          frame.setAttribute('src', frame.getAttribute('data-donate-src'));
+        }
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        var closeBtn = modal.querySelector('[data-donate-close]');
+        if (closeBtn) closeBtn.focus();
+      }
+
+      function close() {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+
+      document.querySelectorAll('[data-donate-open]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          open();
+        });
+      });
+
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.closest('[data-donate-close]')) close();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('open')) close();
+      });
+    });
+  })();
+</script>

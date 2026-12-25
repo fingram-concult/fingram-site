@@ -1,0 +1,146 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE, consultMailto, formatPrice } from '../consts';
+
+const reasons = [
+  'персональный разбор расходов — по выписке из банка или по трекеру',
+  'начинаете вести учёт и бросаете',
+  'траты вызывают вину или тревогу',
+  'страшно сделать первый шаг или не верите в свои силы',
+  'сложно договариваться о деньгах в семье или паре',
+  'хочется зарабатывать больше, но непонятно, с чего начать',
+  'сложно поставить цель и двигаться к ней',
+];
+
+const steps = [
+  {
+    title: 'Запрос',
+    text: 'Вы пишете, с чем хотите разобраться. Договариваемся о встрече.',
+  },
+  {
+    title: 'Встреча',
+    text: '50 минут онлайн: разбираем ситуацию, цифры и то, что мешает двигаться.',
+  },
+  {
+    title: 'Самостоятельная работа',
+    text: 'Пробуете применить. От простого к сложному. Шаг за шагом. Не ругать себя. Брать и делать.',
+  },
+];
+---
+<BaseLayout
+  title="Консультация: приглашение на разговор"
+  description="Онлайн-консультация: разбор трат по выписке или трекеру, вопросы, привычки. Первая встреча — 1 500 ₽ за 50 минут."
+>
+  <section class="page-head">
+    <div class="container consult-head">
+      <div>
+        <span class="eyebrow">Онлайн-консультация · 50 минут</span>
+        <h1>Приглашение на разговор</h1>
+        <div class="consult-lead">
+          <p>
+            Говорить о деньгах трудно, но нужно. Деньги касаются многих сфер жизни: работы,
+            отношений в паре, саморазвития, целей и ценностей.
+          </p>
+          <p>
+            Это не значит, что здесь можно говорить только о деньгах. Часто тема денег становится
+            триггером и, как лакмусовая бумажка, показывает, где болит. Если вам это знакомо и
+            откликается, наша встреча может быть полезна.
+          </p>
+        </div>
+      </div>
+
+      <aside class="principles-card">
+        <h2>Принципы разговора</h2>
+        <ul class="principles-list">
+          <li>
+            <strong>Конфиденциальность</strong>
+            <span>Разговор остаётся между нами.</span>
+          </li>
+          <li>
+            <strong>Честность</strong>
+            <span>Если что-то невозможно или не моё — скажу.</span>
+          </li>
+          <li>
+            <strong>Разделение ответственности</strong>
+            <span>Результат зависит от обеих сторон.</span>
+          </li>
+          <li>
+            <strong>Сомневаться нормально</strong>
+            <span>Сомнения — не повод отказываться от действий, а повод попробовать в безопасных условиях.</span>
+          </li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Как проходит</span>
+        <h2>Три шага</h2>
+      </div>
+      <div class="steps">
+        {steps.map((step) => (
+          <div class="step">
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container consult-cols">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:24px">С чем можно прийти</h2>
+        <ul class="list-check">
+          {reasons.map((item) => <li>{item}</li>)}
+        </ul>
+        <p class="about-note">Это не психотерапия. Количество и частота встреч — индивидуально.</p>
+      </div>
+
+      <div class="card consult-price">
+        <h3 style="margin-top:0">Стоимость</h3>
+        <div class="price-row">
+          <span>Знакомство · {SITE.introMeeting}</span>
+          <strong style="color:var(--income)">{SITE.introPrice}</strong>
+        </div>
+        <div class="price-row">
+          <span>Первая встреча · {SITE.duration}</span>
+          <strong>{formatPrice(SITE.priceFirst)}</strong>
+        </div>
+        <div class="price-row">
+          <span>Вторая и далее · {SITE.duration}</span>
+          <strong>{formatPrice(SITE.priceNext)}</strong>
+        </div>
+        <p style="color:var(--muted);font-size:14px;margin:14px 0 0">
+          Доступен {SITE.schedule}. Начнём со знакомства: {SITE.introMeeting} бесплатно, чтобы
+          понять, подходим ли мы друг другу.
+        </p>
+        <a class="btn" style="width:100%;margin-top:auto" href={consultMailto()}>
+          Записаться на консультацию
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Связаться</span>
+        <h2>Выберите удобный способ</h2>
+      </div>
+      <div class="contact-links">
+        <a class="btn" href={consultMailto()}>Написать на почту</a>
+        <a class="btn btn-ghost" href={SITE.vk} target="_blank" rel="noopener noreferrer">ВКонтакте</a>
+        <a class="btn btn-ghost" href={SITE.b17} target="_blank" rel="noopener noreferrer">b17.ru</a>
+        <a class="btn btn-ghost" href={SITE.profi} target="_blank" rel="noopener noreferrer">Profi.ru</a>
+      </div>
+      <p style="color:var(--muted);font-size:14px;margin-top:16px">
+        Почта: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. Если пишете впервые, коротко
+        опишите запрос — так я смогу предложить подходящий формат.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

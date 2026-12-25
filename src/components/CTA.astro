@@ -1,0 +1,27 @@
+---
+import { SITE, consultMailto } from '../consts';
+
+interface Props {
+  title?: string;
+  text?: string;
+}
+
+const {
+  title = 'Есть вопросы, которые не хочется решать в одиночку?',
+  text = 'Онлайн-консультация: разберём ситуацию, цифры и то, что мешает двигаться. Знакомство 15–20 минут — бесплатно, первая встреча — 1 500 ₽ за 50 минут.',
+} = Astro.props;
+---
+<section class="section">
+  <div class="container">
+    <div class="cta-band">
+      <div>
+        <h2>{title}</h2>
+        <p>{text}</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn" href={consultMailto()}>Записаться на консультацию</a>
+        <a class="btn btn-ghost" href={SITE.vk} target="_blank" rel="noopener noreferrer">Написать в VK</a>
+      </div>
+    </div>
+  </div>
+</section>

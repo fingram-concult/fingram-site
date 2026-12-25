@@ -1,0 +1,48 @@
+---
+import { SITE } from '../consts';
+import DonateModal from './DonateModal.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <h4>{SITE.name}</h4>
+        <p style="margin:0 0 12px">{SITE.tagline}. Трекер на вашей Google Таблице. Если хочется обсудить деньги и привычки — консультация.</p>
+        <p style="margin:0;font-size:14px">Данные хранятся только в вашей таблице — автор сервиса их не видит.</p>
+      </div>
+      <div>
+        <h4>Разделы</h4>
+        <div class="footer-links">
+          <a href={base}>Главная</a>
+          <a href={base + 'app/index.html'}>Открыть сервис</a>
+          <a href={base + 'blog/'}>Блог</a>
+          <a href={base + 'tools/'}>Инструменты</a>
+          <a href={base + 'calculators/'}>Калькуляторы</a>
+          <a href={base + 'indicators/'}>Индикаторы</a>
+          <a href={base + 'about/'}>Обо мне</a>
+          <a href={base + 'consult/'}>Консультация</a>
+          <a href={SITE.donate} target="_blank" rel="noopener noreferrer" data-donate-open>Поддержать проект</a>
+          <a href={base + 'privacy/'}>Политика конфиденциальности</a>
+        </div>
+      </div>
+      <div>
+        <h4>Связаться</h4>
+        <div class="footer-links">
+          <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+          <a href={SITE.vk} target="_blank" rel="noopener noreferrer">ВКонтакте</a>
+          <a href={SITE.b17} target="_blank" rel="noopener noreferrer">b17.ru</a>
+          <a href={SITE.profi} target="_blank" rel="noopener noreferrer">Profi.ru</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© {year} {SITE.author}. Все права защищены.</span>
+      <span>Сделано с заботой о ваших деньгах.</span>
+    </div>
+  </div>
+</footer>
+
+<DonateModal />

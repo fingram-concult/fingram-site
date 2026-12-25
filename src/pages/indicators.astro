@@ -1,0 +1,210 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import IndicatorCard from '../components/IndicatorCard.astro';
+import MarketTicker from '../components/MarketTicker.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { groups, buildCards, updatedAt } from '../lib/indicators.js';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+const cards = buildCards();
+const cardById = Object.fromEntries(cards.map((card) => [card.id, card]));
+
+const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+---
+
+<BaseLayout
+  title="Индикаторы рынка"
+  description="Ключевая ставка, курсы ЦБ, золото, серебро, нефть, платина, RGBI, MCFTR, биткоин и инфляция — с источниками и датами."
+>
+  <section class="section ind-page">
+    <div class="container">
+      <Breadcrumbs
+        items={[
+          { label: 'Инструменты', href: base + 'tools/' },
+          { label: 'Индикаторы' },
+        ]}
+      />
+
+      <div class="ind-hero">
+        <span class="eyebrow">Рынок</span>
+        <h1>Индикаторы</h1>
+        <p class="ind-lead">
+          Двенадцать показателей, которые задают контекст для личных финансов: валюты, сырьё
+          и макропараметры — с источниками и датами.
+        </p>
+        <p class="ind-updated">Обновлено: {updatedLabel} МСК</p>
+      </div>
+
+      <MarketTicker />
+
+      {groups.map((group) => (
+        <section class="ind-group">
+          <div class="ind-group__head">
+            <h2>{group.title}</h2>
+            <span>{group.note}</span>
+          </div>
+          <div class="ind-group__grid">
+            {group.ids.map((id) => {
+              const card = cardById[id];
+              return (
+                <IndicatorCard
+                  label={card.label}
+                  note={card.note}
+                  value={card.value}
+                  sub={card.sub}
+                  change={card.change}
+                  spark={card.spark}
+                  periodText={card.periodText}
+                  periodTrend={card.periodTrend}
+                  rangeText={card.rangeText}
+                  sparkTrend={card.sparkTrend}
+                  source={card.item.source}
+                  sourceUrl={card.item.url}
+                />
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <div class="ind-note">
+        <h2>Как это читать</h2>
+        <p>
+          У каждого показателя своя дата актуальности. Курсы ЦБ действуют на указанный день,
+          золото, серебро, платина и индексы — закрытие последней завершённой торговой сессии,
+          нефть — расчётная цена ближайшего фьючерса Brent, BTC — цена на момент снимка,
+          ИПЦ — последний опубликованный месяц. Поэтому «30 дней» на графике — это последние
+          тридцать доступных точек, а не обязательно тридцать календарных дней.
+        </p>
+        <p>
+          Пунктирная линия на графике — значение на начало периода. Изменение за период
+          и диапазон min–max подписаны под графиком. BTC показан в рублях, потому что карточка
+          стоит в блоке «Валюты»; курс BTC/USD указан во второй строке.
+        </p>
+        <p class="ind-disclaimer">
+          Данные носят информационный характер и не являются инвестиционной рекомендацией.
+          Источники: ЦБ РФ, MOEX ISS, CoinGecko, Росстат (через roschart.ru).
+        </p>
+      </div>
+
+      <div class="ind-links">
+        <a class="btn btn-ghost" href={base + 'tools/'}>← Все инструменты</a>
+        <a class="btn btn-ghost" href={base + 'calculators/'}>Калькуляторы →</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .ind-page {
+    padding-top: 36px;
+  }
+
+  .ind-hero {
+    max-width: 760px;
+    margin-bottom: 14px;
+  }
+
+  .ind-lead {
+    color: var(--muted);
+    font-size: 18px;
+    max-width: 720px;
+  }
+
+  .ind-updated {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .ind-group {
+    margin-top: 34px;
+  }
+
+  .ind-group__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .ind-group__head h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+
+  .ind-group__head span {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .ind-group__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .ind-note {
+    max-width: 760px;
+    margin-top: 38px;
+  }
+
+  .ind-note h2 {
+    font-size: 24px;
+    margin-bottom: 10px;
+  }
+
+  .ind-note p {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .ind-disclaimer {
+    font-size: 13px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .ind-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  @media (max-width: 1000px) {
+    .ind-group__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ind-page {
+      padding-top: 24px;
+    }
+
+    .ind-group {
+      margin-top: 28px;
+    }
+
+    .ind-group__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .ind-group__head {
+      display: block;
+    }
+
+    .ind-group__head span {
+      display: block;
+      margin-top: 2px;
+    }
+  }
+</style>

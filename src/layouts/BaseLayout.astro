@@ -1,0 +1,335 @@
+---
+import { SITE } from '../consts';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  noindex?: boolean;
+  type?: 'website' | 'article';
+}
+
+const {
+  title,
+  description = SITE.description,
+  image = 'images/author.jpg',
+  noindex = false,
+  type = 'website',
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — ${SITE.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(base + image.replace(/^\/+/, ''), Astro.site);
+
+const orgJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  name: SITE.name,
+  description: SITE.description,
+  url: canonical.toString(),
+  email: SITE.email,
+  areaServed: 'RU',
+  sameAs: [SITE.vk, SITE.b17, SITE.profi],
+  founder: { '@type': 'Person', name: SITE.author },
+};
+
+const siteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  url: new URL(base, Astro.site).toString(),
+  inLanguage: 'ru-RU',
+};
+---
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    {noindex && <meta name="robots" content="noindex" />}
+
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="ru_RU" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(orgJsonLd)} />
+    <script type="application/ld+json" set:html={JSON.stringify(siteJsonLd)} />
+
+    <slot name="head" />
+
+    {!import.meta.env.DEV && (
+      <>
+        <script is:inline>
+          (function () {
+            var hosts = ['agladkikh.ru', 'www.agladkikh.ru', 'fingram-concult.github.io', 'fingram.ru', 'www.fingram.ru'];
+            if (hosts.indexOf(location.hostname) === -1) return;
+            (function (m, e, t, r, i, k, a) {
+              m[i] =
+                m[i] ||
+                function () {
+                  (m[i].a = m[i].a || []).push(arguments);
+                };
+              m[i].l = 1 * new Date();
+              for (var j = 0; j < document.scripts.length; j++) {
+                if (document.scripts[j].src === r) {
+                  return;
+                }
+              }
+              (k = e.createElement(t)),
+                (a = e.getElementsByTagName(t)[0]),
+                (k.async = 1),
+                (k.src = r),
+                a.parentNode.insertBefore(k, a);
+            })(window, document, 'script', 'https://mc.yandex.ru/metrika/tag.js', 'ym');
+            ym(110540800, 'init', {
+              clickmap: true,
+              trackLinks: true,
+              accurateTrackBounce: true,
+              webvisor: true,
+            });
+          })();
+        </script>
+        <noscript>
+          <div>
+            <img
+              src="https://mc.yandex.ru/watch/110540800"
+              style="position:absolute; left:-9999px;"
+              alt=""
+            />
+          </div>
+        </noscript>
+      </>
+    )}
+  </head>
+  <body>
+    <slot name="top" />
+    <Header />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+
+    <script is:inline>
+      (function () {
+        function ready(fn) {
+          if (document.readyState !== 'loading') fn();
+          else document.addEventListener('DOMContentLoaded', fn);
+        }
+
+        ready(function () {
+          var lightbox = null;
+
+          function ensureLightbox() {
+            if (lightbox) return lightbox;
+            lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML =
+              '<button class="lightbox-close" aria-label="Закрыть">×</button><img alt="">';
+            document.body.appendChild(lightbox);
+            lightbox.addEventListener('click', function (e) {
+              if (e.target === lightbox || e.target.classList.contains('lightbox-close')) {
+                closeLightbox();
+              }
+            });
+            return lightbox;
+          }
+
+          function openLightbox(src, alt) {
+            var lb = ensureLightbox();
+            var img = lb.querySelector('img');
+            img.src = src;
+            img.alt = alt || '';
+            lb.classList.add('open');
+            document.body.style.overflow = 'hidden';
+          }
+
+          function closeLightbox() {
+            if (!lightbox) return;
+            lightbox.classList.remove('open');
+            document.body.style.overflow = '';
+          }
+
+          document.querySelectorAll('.prose img').forEach(function (img) {
+            img.addEventListener('click', function () {
+              openLightbox(img.currentSrc || img.src, img.alt);
+            });
+          });
+
+          document.querySelectorAll('[data-gallery]').forEach(function (gallery) {
+            var main = gallery.querySelector('[data-gallery-img]');
+            var caption = gallery.querySelector('[data-gallery-caption]');
+            var openBtn = gallery.querySelector('[data-gallery-open]');
+            var thumbs = Array.prototype.slice.call(
+              gallery.querySelectorAll('[data-gallery-thumb]'),
+            );
+            var prev = gallery.querySelector('[data-gallery-prev]');
+            var next = gallery.querySelector('[data-gallery-next]');
+            var index = 0;
+            if (!main || !thumbs.length) return;
+
+            function show(n, zoom) {
+              index = (n + thumbs.length) % thumbs.length;
+              var thumb = thumbs[index];
+              main.src = thumb.getAttribute('data-src');
+              main.alt = thumb.getAttribute('data-alt') || '';
+              if (caption) caption.textContent = thumb.getAttribute('data-caption') || '';
+              thumbs.forEach(function (t, i) {
+                t.classList.toggle('active', i === index);
+              });
+              if (zoom) openLightbox(main.src, main.alt);
+            }
+
+            if (prev)
+              prev.addEventListener('click', function () {
+                show(index - 1);
+              });
+            if (next)
+              next.addEventListener('click', function () {
+                show(index + 1);
+              });
+            thumbs.forEach(function (t, i) {
+              t.addEventListener('click', function () {
+                show(i);
+              });
+            });
+            if (openBtn)
+              openBtn.addEventListener('click', function () {
+                show(index, true);
+              });
+            show(0);
+          });
+
+          var siteHeader = document.querySelector('.site-header');
+          var burger = document.querySelector('[data-nav-toggle]');
+          if (burger && siteHeader) {
+            burger.addEventListener('click', function () {
+              var open = siteHeader.classList.toggle('nav-open');
+              burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+          }
+
+          document.querySelectorAll('[data-submenu-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var item = btn.closest('.nav-item');
+              if (!item) return;
+              var open = item.classList.toggle('open');
+              btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+          });
+
+          document.addEventListener('click', function (e) {
+            if (!e.target.closest('.nav-item.has-children')) {
+              document.querySelectorAll('.nav-item.open').forEach(function (item) {
+                item.classList.remove('open');
+              });
+            }
+            if (siteHeader && !e.target.closest('.site-header')) {
+              siteHeader.classList.remove('nav-open');
+            }
+          });
+
+          document.querySelectorAll('.site-nav a').forEach(function (link) {
+            link.addEventListener('click', function () {
+              if (siteHeader) siteHeader.classList.remove('nav-open');
+            });
+          });
+
+          document.querySelectorAll('[data-app-preview]').forEach(function (preview) {
+            var tabs = Array.prototype.slice.call(
+              preview.querySelectorAll('[data-app-tab]'),
+            );
+            if (!tabs.length) return;
+            tabs.forEach(function (tab) {
+              tab.addEventListener('click', function () {
+                var key = tab.getAttribute('data-app-tab');
+                tabs.forEach(function (t) {
+                  t.classList.toggle('active', t === tab);
+                });
+                preview.querySelectorAll('[data-app-panel]').forEach(function (panel) {
+                  panel.classList.toggle(
+                    'active',
+                    panel.getAttribute('data-app-panel') === key,
+                  );
+                });
+              });
+            });
+          });
+
+          var videoModal = document.getElementById('video-modal');
+
+          function closeVideo() {
+            if (!videoModal) return;
+            videoModal.classList.remove('open');
+            document.body.style.overflow = '';
+            var frame = videoModal.querySelector('iframe');
+            if (frame) frame.src = 'about:blank';
+          }
+
+          document.querySelectorAll('[data-video-open]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (!videoModal) return;
+              var frame = videoModal.querySelector('iframe');
+              if (frame) frame.src = frame.getAttribute('data-video-src');
+              videoModal.classList.add('open');
+              document.body.style.overflow = 'hidden';
+            });
+          });
+
+          document.querySelectorAll('[data-video-close]').forEach(function (btn) {
+            btn.addEventListener('click', closeVideo);
+          });
+
+          if (videoModal) {
+            videoModal.addEventListener('click', function (e) {
+              if (e.target === videoModal) closeVideo();
+            });
+          }
+
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+              closeLightbox();
+              closeVideo();
+            }
+          });
+
+          var returning = document.getElementById('returning');
+          if (returning) {
+            try {
+              var configured = !!(
+                localStorage.getItem('real_api_url') ||
+                localStorage.getItem('demo_mode') === 'true'
+              );
+              var dismissed = sessionStorage.getItem('returning_dismissed') === '1';
+              if (configured && !dismissed) returning.hidden = false;
+              if (configured) {
+                var cta = document.querySelector('[data-primary-cta]');
+                if (cta) cta.textContent = 'Продолжить работу →';
+              }
+            } catch (e) {}
+            var hide = returning.querySelector('[data-returning-close]');
+            if (hide)
+              hide.addEventListener('click', function () {
+                returning.hidden = true;
+                try {
+                  sessionStorage.setItem('returning_dismissed', '1');
+                } catch (e) {}
+              });
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

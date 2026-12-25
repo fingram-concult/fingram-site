@@ -1,0 +1,256 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CTA from '../components/CTA.astro';
+import AppPreview from '../components/AppPreview.astro';
+import { SITE } from '../consts';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+
+const benefits = [
+  {
+    icon: '🔒',
+    title: 'Данные — в вашей таблице',
+    text: 'Записи хранятся в вашей Google Таблице. Автор сервиса их не видит.',
+  },
+  {
+    icon: '🌱',
+    title: 'Учёт формирует привычку',
+    text: 'Регулярные записи превращаются в спокойную систему.',
+  },
+  {
+    icon: '🎯',
+    title: 'Фокус на целях',
+    text: 'Видно, как повседневные траты влияют на капитал и движение к цели.',
+  },
+  {
+    icon: '📈',
+    title: 'История доходов и расходов',
+    text: 'Категории, месяцы и годы: можно вернуться назад и сравнить.',
+  },
+  {
+    icon: '🧭',
+    title: 'Личная инфляция и поведение',
+    text: 'Сравнивайте свои траты по годам и замечайте изменения привычек.',
+  },
+];
+
+const steps = [
+  {
+    title: 'Создайте копию таблицы',
+    text: 'Одна кнопка — и у вас своя Google Таблица, которая станет базой данных.',
+  },
+  {
+    title: 'Разверните скрипт',
+    text: 'Два клика в Apps Script. Настройка один раз и только с компьютера.',
+  },
+  {
+    title: 'Вставьте ссылку',
+    text: 'Вставьте адрес скрипта в настройках приложения и начинайте вести учёт.',
+  },
+];
+
+const faq = [
+  {
+    q: 'Сервис правда бесплатный?',
+    a: 'Да. Вы создаёте копию Google Таблицы, разворачиваете свой Apps Script и пользуетесь сервисом без оплаты.',
+  },
+  {
+    q: 'Где хранятся мои данные?',
+    a: 'Только в вашей Google Таблице. Приложение читает и пишет данные по вашему персональному адресу скрипта. Автор сервиса доступа к ним не имеет.',
+  },
+  {
+    q: 'Что нужно установить?',
+    a: 'Ничего. Сервис работает в браузере. Единственная настройка — развернуть Apps Script, и делать это удобнее с компьютера.',
+  },
+  {
+    q: 'Можно пользоваться с телефона?',
+    a: 'Да, интерфейс адаптирован под мобильные. Настройка скрипта — один раз с компьютера, дальше можно вести учёт с телефона.',
+  },
+  {
+    q: 'Что будет на консультации?',
+    a: 'Можно разобрать траты по выписке из банка или по трекеру, обсудить вопросы и привычки. Онлайн, 50 минут; знакомство 15–20 минут бесплатно.',
+  },
+];
+
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+---
+<BaseLayout>
+  <div slot="top" class="returning" id="returning" hidden>
+    <div class="container returning-inner">
+      <span>Вы уже пользуетесь сервисом.</span>
+      <a class="btn btn-sm" href={base + 'app/index.html'}>Продолжить →</a>
+      <button class="returning-close" type="button" data-returning-close aria-label="Скрыть">×</button>
+    </div>
+  </div>
+
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+
+  <section class="container hero-block">
+    <div class="hero-copy">
+      <span class="eyebrow">Личные финансы</span>
+      <h1>Деньги под контролем</h1>
+      <p class="lead">
+        Бесплатный трекер доходов, расходов и капитала на вашей Google Таблице. Блог с полезными
+        статьями.
+      </p>
+      <div class="hero-actions">
+        <a class="btn" data-primary-cta href={base + 'app/index.html'}>Открыть сервис</a>
+        <a class="btn btn-ghost" href={base + 'blog/'}>Читать блог</a>
+      </div>
+      <p class="hero-note">Бесплатно · без регистрации · данные остаются у вас</p>
+    </div>
+    <div class="hero-media">
+      <AppPreview tabs={false} initial="month" />
+    </div>
+  </section>
+
+  <section class="section" id="benefits">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Почему это работает</span>
+        <h2>Не просто таблица, а система</h2>
+        <p>Пять вещей, которые даёт регулярный учёт — без сложных приложений и подписок.</p>
+      </div>
+      <div class="grid grid-5">
+        {benefits.map((benefit) => (
+          <div class="card">
+            <div class="card-icon">{benefit.icon}</div>
+            <h3>{benefit.title}</h3>
+            <p>{benefit.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Как начать</span>
+        <h2>Три шага — и вы ведёте учёт</h2>
+        <p>Настройка занимает несколько минут. Дальше — только записи и выводы.</p>
+      </div>
+      <div class="steps">
+        {steps.map((step) => (
+          <div class="step">
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </div>
+        ))}
+      </div>
+      <div class="steps-video">
+        <button class="btn btn-ghost" type="button" data-video-open>▶ Видео-инструкция по настройке</button>
+        <span>Показываем весь путь: копия таблицы → скрипт → ссылка.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="screens">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Как это выглядит</span>
+        <h2>Понятные отчёты вместо сухих таблиц</h2>
+        <p>Переключайте вкладки: месяц, год и баланс — без формул и ручной сборки.</p>
+      </div>
+      <AppPreview tabs={true} initial="month" />
+    </div>
+  </section>
+
+  <section class="section" id="calculators">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Полезные инструменты</span>
+        <h2>Калькуляторы без регистрации</h2>
+        <p>Посчитайте в браузере: данные никуда не отправляются, аккаунт не нужен.</p>
+      </div>
+      <div class="calc-grid">
+        <a class="card calc-hub-card landing-calc-card" href={base + 'calculators/ipoteka/'}>
+          <h3>Ипотека: срок или платёж</h3>
+          <p>Сравните досрочные стратегии и увидите цену спокойствия.</p>
+          <span class="calc-hub-link">Открыть →</span>
+        </a>
+        <a class="card calc-hub-card landing-calc-card" href={base + 'calculators/slozhnyy-protsent/'}>
+          <h3>Сложный процент</h3>
+          <p>Как растёт капитал при регулярных взносах и реинвестировании.</p>
+          <span class="calc-hub-link">Открыть →</span>
+        </a>
+        <a class="card calc-hub-card landing-calc-card" href={base + 'calculators/tsena-zhizni/'}>
+          <h3>Цена жизни в часах</h3>
+          <p>Сколько часов работы стоит покупка и куда уходит энергия.</p>
+          <span class="calc-hub-link">Открыть →</span>
+        </a>
+        <a class="card calc-hub-card landing-calc-card" href={base + 'calculators/bazovye-formuly/'}>
+          <h3>Базовые формулы</h3>
+          <p>Подушка, прирост, правило 72 и оценка цели — в одном месте.</p>
+          <span class="calc-hub-link">Открыть →</span>
+        </a>
+      </div>
+      <div class="hero-actions" style="margin-top:20px">
+        <a class="btn btn-ghost" href={base + 'calculators/'}>Все калькуляторы</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="author-teaser">
+        <img src={`${base}images/author.jpg`} alt={`${SITE.author} — ${SITE.authorRole}`} loading="lazy" />
+        <div>
+          <span class="eyebrow">Автор</span>
+          <h2 style="margin-bottom:10px">Александр Гладких</h2>
+          <p style="color:var(--muted)">
+            Аналитик данных, психолог, сторонник бережливого подхода. Автор курса
+            <a href={SITE.stepik} target="_blank" rel="noopener noreferrer">«Конструктор денежных привычек»</a>
+            и трекера доходов и расходов.
+          </p>
+          <div class="hero-actions" style="margin-top:16px">
+            <a class="btn btn-ghost" href={base + 'about/'}>Подробнее обо мне</a>
+            <a class="btn" href={base + 'consult/'}>Консультация</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section faq" id="faq">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Вопросы</span>
+        <h2>Коротко о главном</h2>
+      </div>
+      {faq.map((item) => (
+        <details>
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <CTA
+    text="Онлайн-консультация: разберём учёт, цели и привычки. Знакомство 15–20 минут — бесплатно, первая встреча — 1 500 ₽ за 50 минут."
+  />
+
+  <div class="video-modal" id="video-modal" aria-hidden="true">
+    <div class="video-frame">
+      <button class="video-close" type="button" data-video-close aria-label="Закрыть">×</button>
+      <div class="video-ratio">
+        <iframe
+          title="Видео-инструкция по настройке"
+          data-video-src="https://rutube.ru/play/embed/ffc37a277f3a1590537c6ff865e9cd40"
+          allow="clipboard-write; autoplay"
+          allowfullscreen
+          loading="lazy"
+        ></iframe>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

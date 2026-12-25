@@ -1,0 +1,262 @@
+---
+interface Spark {
+  line: string;
+  area: string;
+  width: number;
+  height: number;
+  lastX: number;
+  lastY: number;
+}
+
+interface Change {
+  text: string;
+  value: number;
+}
+
+interface Props {
+  label: string;
+  note: string;
+  value: string;
+  sub: string;
+  change: Change | null;
+  spark: Spark | null;
+  periodText: string;
+  periodTrend: string;
+  rangeText: string | null;
+  sparkTrend: string;
+  source: string;
+  sourceUrl: string;
+}
+
+const {
+  label,
+  note,
+  value,
+  sub,
+  change,
+  spark,
+  periodText,
+  periodTrend,
+  rangeText,
+  sparkTrend,
+  source,
+  sourceUrl,
+} = Astro.props;
+const direction = change ? (change.value > 0 ? 'up' : change.value < 0 ? 'down' : '') : '';
+const periodClass =
+  periodTrend === 'up' ? 'period-up' : periodTrend === 'down' ? 'period-down' : 'period-flat';
+---
+
+<article class="card ind-card">
+  <div class="ind-card__head">
+    <div>
+      <div class="ind-card__label">{label}</div>
+      <div class="ind-card__note">{note}</div>
+    </div>
+    {change && (
+      <span class:list={['ind-change', direction]}>{change.text}</span>
+    )}
+  </div>
+
+  <div>
+    <div class="ind-card__value">{value}</div>
+    <div class="ind-card__sub">{sub}</div>
+  </div>
+
+  {spark ? (
+    <svg
+      class:list={['ind-spark', `ind-spark--${sparkTrend}`]}
+      viewBox={`0 0 ${spark.width} ${spark.height}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={`Динамика: ${label}`}
+    >
+      <path d={spark.area} class="ind-spark__area" />
+      <line
+        x1="0"
+        y1={spark.baselineY}
+        x2={spark.width}
+        y2={spark.baselineY}
+        class="ind-spark__baseline"
+      />
+      <path d={spark.line} class="ind-spark__line" />
+      <circle cx={spark.lastX} cy={spark.lastY} r="2.6" class="ind-spark__dot" />
+    </svg>
+  ) : (
+    <div class="ind-spark ind-spark--empty">мало данных для графика</div>
+  )}
+
+  {rangeText && <div class="ind-range">диапазон {rangeText}</div>}
+
+  <div class="ind-card__foot">
+    <span class:list={['ind-foot__period', periodClass]}>{periodText}</span>
+    <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{source}</a>
+  </div>
+</article>
+
+<style>
+  .ind-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 100%;
+  }
+
+  .ind-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ind-card__label {
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .ind-card__note {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .ind-card__value {
+    font-size: 28px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .ind-card__sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 2px;
+  }
+
+  .ind-spark {
+    display: block;
+    width: 100%;
+    height: 56px;
+  }
+
+  .ind-spark--empty {
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 12px;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+  }
+
+  .ind-spark__area {
+    fill: var(--accent-soft);
+    opacity: 0.7;
+  }
+
+  .ind-spark__line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .ind-spark__dot {
+    fill: var(--accent);
+  }
+
+  .ind-spark__baseline {
+    stroke: var(--border);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+
+  .ind-spark--up .ind-spark__line {
+    stroke: var(--income);
+  }
+
+  .ind-spark--up .ind-spark__dot {
+    fill: var(--income);
+  }
+
+  .ind-spark--up .ind-spark__area {
+    fill: rgba(31, 157, 99, 0.12);
+  }
+
+  .ind-spark--down .ind-spark__line {
+    stroke: var(--warning);
+  }
+
+  .ind-spark--down .ind-spark__dot {
+    fill: var(--warning);
+  }
+
+  .ind-spark--down .ind-spark__area {
+    fill: rgba(194, 65, 12, 0.1);
+  }
+
+  .ind-range {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: -6px;
+  }
+
+  .ind-foot__period {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .ind-foot__period.period-up {
+    color: var(--income);
+  }
+
+  .ind-foot__period.period-down {
+    color: var(--warning);
+  }
+
+  .ind-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .ind-card__foot a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .ind-change {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+
+  .up {
+    color: var(--income);
+    background: rgba(31, 157, 99, 0.1);
+  }
+
+  .down {
+    color: var(--warning);
+    background: rgba(194, 65, 12, 0.1);
+  }
+
+  @media (max-width: 640px) {
+    .ind-card__value {
+      font-size: 25px;
+    }
+  }
+</style>

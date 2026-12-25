@@ -1,0 +1,131 @@
+---
+interface Props {
+  tabs?: boolean;
+  initial?: 'month' | 'year' | 'balance';
+}
+
+const { tabs = true, initial = 'month' } = Astro.props;
+
+const monthBars = [
+  { label: 'Продукты', value: '24 100 ₽', pct: 100 },
+  { label: 'Квартплата', value: '12 400 ₽', pct: 51 },
+  { label: 'Кафе', value: '9 800 ₽', pct: 41 },
+  { label: 'Проезд', value: '7 200 ₽', pct: 30 },
+  { label: 'Аптека', value: '5 970 ₽', pct: 25 },
+  { label: 'Разное', value: '4 100 ₽', pct: 17 },
+];
+
+const yearRows = [
+  { name: 'Продукты', total: '289 400 ₽', avg: '24 117 ₽', share: '31%', heat: [3, 2, 4, 3, 5, 4, 3, 4, 2, 3, 4, 3] },
+  { name: 'Квартплата', total: '148 800 ₽', avg: '12 400 ₽', share: '16%', heat: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
+  { name: 'Кафе', total: '117 600 ₽', avg: '9 800 ₽', share: '13%', heat: [1, 2, 3, 4, 4, 3, 2, 3, 4, 5, 4, 4] },
+  { name: 'Проезд', total: '86 400 ₽', avg: '7 200 ₽', share: '9%', heat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  { name: 'Аптека', total: '71 640 ₽', avg: '5 970 ₽', share: '8%', heat: [0, 1, 0, 2, 1, 0, 1, 2, 3, 2, 2, 1] },
+  { name: 'Прочее', total: '61 500 ₽', avg: '5 125 ₽', share: '7%', heat: [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0] },
+];
+
+const balanceBlocks = [
+  { label: 'Текущие счета', value: '314 200 ₽', pct: 37, color: '#5b54e8' },
+  { label: 'Акции', value: '285 000 ₽', pct: 34, color: '#1f9d63' },
+  { label: 'Подушка', value: '240 000 ₽', pct: 28, color: '#48bb78' },
+  { label: 'Облигации', value: '210 000 ₽', pct: 25, color: '#7c6cff' },
+  { label: 'Прочее', value: '126 750 ₽', pct: 11, color: '#f6ad55' },
+];
+---
+<div class="app-preview" data-app-preview data-initial={initial}>
+  <div class="app-chrome">
+    <div class="app-dots"><span></span><span></span><span></span></div>
+    <div class="app-chrome-title">Финграм · личные финансы</div>
+    <div class="app-chrome-menu">
+      <span class="active">Месяц</span><span>Год</span><span>Динамика</span><span>+ Запись</span><span>История</span><span>Баланс</span>
+    </div>
+  </div>
+
+  {tabs && (
+    <div class="app-tabs" role="tablist" aria-label="Экраны сервиса">
+      <button class="app-tab active" type="button" data-app-tab="month" role="tab">Месяц</button>
+      <button class="app-tab" type="button" data-app-tab="year" role="tab">Год</button>
+      <button class="app-tab" type="button" data-app-tab="balance" role="tab">Баланс</button>
+    </div>
+  )}
+
+  <div class="app-panels">
+    <div class:list={['app-panel', initial === 'month' && 'active']} data-app-panel="month" role="tabpanel">
+      <div class="mock-stats mock-stats-5">
+        <div class="mock-stat"><span>Все расходы</span><b class="neg">85 380 ₽</b></div>
+        <div class="mock-stat"><span>Обязательные</span><b>41 200 ₽</b></div>
+        <div class="mock-stat"><span>Необязательные</span><b>44 180 ₽</b></div>
+        <div class="mock-stat"><span>Доходы</span><b class="pos">86 000 ₽</b></div>
+        <div class="mock-stat"><span>Разница</span><b class="pos">+620 ₽</b></div>
+      </div>
+
+      <div class="mock-grid">
+        <div class="mock-card">
+          <div class="mock-card-head">Расходы по категориям</div>
+          <div class="mock-bars">
+            {monthBars.map((bar) => (
+              <div class="mock-bar-row">
+                <span>{bar.label}</span>
+                <div class="mock-bar"><i style={`width:${bar.pct}%`}></i></div>
+                <b>{bar.value}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="mock-card">
+          <div class="mock-card-head">Последние записи</div>
+          <div class="mock-list">
+            <div><span>Продукты</span><b class="neg">−1 240 ₽</b></div>
+            <div><span>Кафе</span><b class="neg">−890 ₽</b></div>
+            <div><span>Проезд</span><b class="neg">−65 ₽</b></div>
+            <div><span>Аптека</span><b class="neg">−540 ₽</b></div>
+            <div><span>Доход</span><b class="pos">+8 300 ₽</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class:list={['app-panel', initial === 'year' && 'active']} data-app-panel="year" role="tabpanel">
+      <div class="mock-card">
+        <div class="mock-card-head">Сводка по категориям за год</div>
+        <div class="mock-table">
+          <div class="mock-tr mock-th">
+            <span>Категория</span><span>Итого</span><span>Среднее</span><span>Доля</span><span>Месяцы</span>
+          </div>
+          {yearRows.map((row) => (
+            <div class="mock-tr">
+              <span class="mock-cat">{row.name}</span>
+              <span>{row.total}</span>
+              <span>{row.avg}</span>
+              <span>{row.share}</span>
+              <span class="mock-heat">
+                {row.heat.map((level) => <i style={`opacity:${0.12 + level * 0.16}`}></i>)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div class:list={['app-panel', initial === 'balance' && 'active']} data-app-panel="balance" role="tabpanel">
+      <div class="mock-stats mock-stats-3">
+        <div class="mock-stat"><span>Активы</span><b class="pos">1 175 950 ₽</b></div>
+        <div class="mock-stat"><span>Пассивы</span><b class="neg">628 970 ₽</b></div>
+        <div class="mock-stat"><span>Чистый капитал</span><b>546 980 ₽</b></div>
+      </div>
+
+      <div class="mock-card">
+        <div class="mock-card-head">Структура капитала</div>
+        <div class="mock-bars">
+          {balanceBlocks.map((block) => (
+            <div class="mock-bar-row">
+              <span><i class="mock-dot" style={`background:${block.color}`}></i>{block.label}</span>
+              <div class="mock-bar"><i style={`width:${block.pct}%;background:${block.color}`}></i></div>
+              <b>{block.value}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

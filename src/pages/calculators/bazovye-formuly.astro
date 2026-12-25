@@ -1,0 +1,266 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CTA from '../../components/CTA.astro';
+---
+<BaseLayout
+  title="Базовые финансовые формулы"
+  description="Четыре простых расчёта: подушка безопасности, прирост в процентах, правило 72 и оценка цели."
+>
+  <section class="page-head">
+    <div class="container">
+      <span class="eyebrow">Калькуляторы</span>
+      <h1>Базовые формулы</h1>
+      <p>
+        Четыре расчёта, которые полезно держать под рукой. Всё считается в браузере, данные никуда не
+        сохраняются. Это ориентиры, а не инвестиционные рекомендации.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="calc-grid base-formulas-grid">
+        <div class="card calc-card">
+          <h2>Подушка безопасности</h2>
+          <div class="calc-fields">
+            <label class="calc-field">
+              <span>Обязательные расходы в месяц, ₽</span>
+              <input class="form-input" id="cushion-exp" type="number" min="0" step="1000" value="40000" />
+            </label>
+            <label class="calc-field">
+              <span>На сколько месяцев</span>
+              <input class="form-input" id="cushion-months" type="number" min="1" step="1" value="6" />
+            </label>
+            <label class="calc-field">
+              <span>Уже накоплено, ₽</span>
+              <input class="form-input" id="cushion-current" type="number" min="0" step="1000" value="0" />
+            </label>
+            <label class="calc-field">
+              <span>Откладываете в месяц, ₽</span>
+              <input class="form-input" id="cushion-save" type="number" min="0" step="1000" value="10000" />
+            </label>
+          </div>
+          <div class="calc-result" aria-live="polite">
+            <div class="calc-line"><span>Нужно всего</span><b id="cushion-target">—</b></div>
+            <div class="calc-line"><span>Не хватает</span><b id="cushion-gap">—</b></div>
+            <div class="calc-line"><span>Срок при текущем темпе</span><b id="cushion-time">—</b></div>
+          </div>
+          <p class="calc-note">
+            Подушка — это деньги быстрого доступа, а не инвестиции. Считаются только обязательные
+            расходы: жильё, еда, транспорт, кредиты, связь.
+          </p>
+        </div>
+
+        <div class="card calc-card">
+          <h2>Прирост в процентах</h2>
+          <div class="calc-fields">
+            <label class="calc-field">
+              <span>Было, ₽</span>
+              <input class="form-input" id="pct-old" type="number" min="1" step="1000" value="100000" />
+            </label>
+            <label class="calc-field">
+              <span>Стало, ₽</span>
+              <input class="form-input" id="pct-new" type="number" min="0" step="1000" value="150000" />
+            </label>
+            <label class="calc-field">
+              <span>Прошло лет</span>
+              <input class="form-input" id="pct-years" type="number" min="0" step="1" value="2" />
+            </label>
+          </div>
+          <div class="calc-result" aria-live="polite">
+            <div class="calc-line"><span>Абсолютный прирост</span><b id="pct-abs">—</b></div>
+            <div class="calc-line"><span>Прирост в процентах</span><b id="pct-change">—</b></div>
+            <div class="calc-line"><span>Среднегодовой рост суммы</span><b id="pct-cagr">—</b></div>
+          </div>
+          <p class="calc-note">
+            Это рост суммы, а не доходность. Пополнения и снятия не учитываются: если вы пополняли
+            капитал, процент покажет рост капитала, а не заработок. Среднегодовой рост — это CAGR:
+            сколько в среднем в год росла сумма.
+          </p>
+        </div>
+
+        <div class="card calc-card">
+          <h2>Правило 72</h2>
+          <div class="calc-fields">
+            <label class="calc-field">
+              <span>Годовая ставка — доходность или инфляция, %</span>
+              <input class="form-input" id="rule-rate" type="number" min="0" step="0.5" value="12" />
+            </label>
+          </div>
+          <div class="calc-result" aria-live="polite">
+            <div class="calc-line"><span>Удвоение капитала / цен</span><b id="rule-years">—</b></div>
+            <div class="calc-line"><span>Точный расчёт</span><b id="rule-exact">—</b></div>
+          </div>
+          <p class="calc-note">
+            Правило 72 — быстрая оценка: 72 делим на годовую ставку. Подходит и для доходности, и для
+            инфляции: при 8% цены удвоятся примерно за 9 лет. Чем дальше ставка от 6–12%, тем больше
+            погрешность.
+          </p>
+        </div>
+
+        <div class="card calc-card">
+          <h2>Оценка цели</h2>
+          <div class="calc-fields">
+            <label class="calc-field">
+              <span>Цель, ₽</span>
+              <input class="form-input" id="goal-target" type="number" min="0" step="10000" value="500000" />
+            </label>
+            <label class="calc-field">
+              <span>Уже есть, ₽</span>
+              <input class="form-input" id="goal-current" type="number" min="0" step="10000" value="0" />
+            </label>
+            <label class="calc-field">
+              <span>Срок, месяцев</span>
+              <input class="form-input" id="goal-months" type="number" min="1" step="1" value="24" />
+            </label>
+            <label class="calc-field">
+              <span>Доходность, % годовых</span>
+              <input class="form-input" id="goal-rate" type="number" min="0" step="0.5" value="10" />
+            </label>
+          </div>
+          <div class="calc-result" aria-live="polite">
+            <div class="calc-line"><span>Нужно в месяц</span><b id="goal-monthly">—</b></div>
+            <div class="calc-line"><span>Всего внесёте</span><b id="goal-contributed">—</b></div>
+            <div class="calc-line"><span>Доход от процентов</span><b id="goal-growth">—</b></div>
+            <div class="calc-line"><span>Без процентов нужно было бы</span><b id="goal-without">—</b></div>
+            <div class="calc-line"><span>Экономия за счёт процентов</span><b id="goal-saving">—</b></div>
+          </div>
+          <p class="calc-note">
+            Часть цели закрывает доход от процентов, поэтому платёж меньше простого деления
+            «цель / срок». Платёж в конце месяца, капитализация ежемесячная. Доходность не
+            гарантирована, налоги и инфляция не учтены.
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container prose" style="max-width:760px">
+      <h2>Как считаем</h2>
+      <ul>
+        <li>Подушка = обязательные расходы × количество месяцев.</li>
+        <li>Прирост = (стало − было) / было × 100%. CAGR = ((стало / было) ^ (1 / лет) − 1) × 100%.</li>
+        <li>Реальный прирост = ((1 + CAGR) / (1 + инфляция) − 1) × 100%.</li>
+        <li>Правило 72: годы до удвоения ≈ 72 / годовая ставка.</li>
+        <li>Цель: аннуитет с ежемесячной капитализацией и платежом в конце месяца.</li>
+        <li>Без процентов платёж был бы (цель − текущая сумма) / срок. С доходностью часть цели закрывают проценты, поэтому платёж меньше.</li>
+      </ul>
+      <p>
+        Все расчёты приблизительные. Они не учитывают налоги, инфляцию, комиссии и индивидуальные
+        условия банков. Это не инвестиционная рекомендация.
+      </p>
+    </div>
+  </section>
+
+  <CTA
+    title="Хочется увидеть свои реальные цифры?"
+    text="Бесплатный трекер покажет траты по категориям и динамику. А если нужен разговор — можно начать с консультации."
+  />
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var rub = new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+      maximumFractionDigits: 0,
+    });
+    var pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+    function num(id) {
+      var v = parseFloat(String($(id).value).replace(',', '.'));
+      return isFinite(v) ? v : 0;
+    }
+
+    function fmt(n) {
+      return rub.format(isFinite(n) ? n : 0);
+    }
+    function pctText(n) {
+      return isFinite(n) ? pct.format(n) + ' %' : '—';
+    }
+
+    function cushion() {
+      var exp = num('cushion-exp');
+      var months = num('cushion-months');
+      var current = num('cushion-current');
+      var save = num('cushion-save');
+      var target = exp * months;
+      var gap = Math.max(0, target - current);
+      var time = gap <= 0 ? 'Уже достаточно' : save > 0 ? Math.ceil(gap / save) + ' мес.' : '—';
+      $('cushion-target').textContent = fmt(target);
+      $('cushion-gap').textContent = fmt(gap);
+      $('cushion-time').textContent = time;
+    }
+
+    function percent() {
+      var oldV = num('pct-old');
+      var newV = num('pct-new');
+      var years = num('pct-years');
+      var absolute = newV - oldV;
+      var change = oldV > 0 ? (absolute / oldV) * 100 : NaN;
+      var cagr = NaN;
+      if (oldV > 0 && newV > 0 && years > 0) {
+        cagr = (Math.pow(newV / oldV, 1 / years) - 1) * 100;
+      }
+      $('pct-abs').textContent = fmt(absolute);
+      $('pct-change').textContent = pctText(change);
+      $('pct-cagr').textContent = pctText(cagr);
+    }
+
+    function rule72() {
+      var rate = num('rule-rate');
+      var years = rate > 0 ? 72 / rate : NaN;
+      var exact = rate > 0 ? Math.log(2) / Math.log(1 + rate / 100) : NaN;
+      $('rule-years').textContent = isFinite(years) ? pct.format(years) + ' лет' : '—';
+      $('rule-exact').textContent = isFinite(exact) ? pct.format(exact) + ' лет' : '—';
+    }
+
+    function goal() {
+      var target = num('goal-target');
+      var current = num('goal-current');
+      var months = num('goal-months');
+      var annual = num('goal-rate');
+      var monthly = 0;
+      var contributed = 0;
+      var growth = 0;
+      if (months > 0) {
+        var i = Math.pow(1 + annual / 100, 1 / 12) - 1;
+        var fvCurrent = current * Math.pow(1 + i, months);
+        if (i === 0) {
+          monthly = (target - current) / months;
+        } else {
+          monthly = ((target - fvCurrent) * i) / (Math.pow(1 + i, months) - 1);
+        }
+        if (!isFinite(monthly) || monthly < 0) monthly = 0;
+        contributed = monthly * months;
+        growth = target - current - contributed;
+        if (growth < 0) growth = 0;
+      }
+      var without = months > 0 ? (target - current) / months : 0;
+      var saving = without - monthly;
+      if (saving < 0) saving = 0;
+      $('goal-monthly').textContent = fmt(monthly);
+      $('goal-contributed').textContent = fmt(contributed);
+      $('goal-growth').textContent = fmt(growth);
+      $('goal-without').textContent = fmt(without);
+      $('goal-saving').textContent = fmt(saving);
+    }
+
+    function calcAll() {
+      cushion();
+      percent();
+      rule72();
+      goal();
+    }
+
+    document.querySelectorAll('.calc-card input').forEach(function (input) {
+      input.addEventListener('input', calcAll);
+    });
+    calcAll();
+  })();
+</script>

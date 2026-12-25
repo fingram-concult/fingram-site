@@ -1,0 +1,26 @@
+{
+  "brand": { "name": "Финграм", "href": "/" },
+  "items": [
+    {
+      "label": "Сервис",
+      "href": "/app/index.html",
+      "sections": [
+        { "label": "Месяц", "hash": "#month" },
+        { "label": "Год", "hash": "#year" },
+        { "label": "Динамика", "hash": "#dynamics" },
+        { "label": "+ Запись", "hash": "#add" },
+        { "label": "История", "hash": "#history" },
+        { "label": "Баланс", "hash": "#balance" },
+        { "label": "Настройки", "hash": "#settings" }
+      ]
+    },
+    { "label": "Блог", "href": "/blog/" },
+    {
+      "label": "Инструменты",
+      "href": "/tools/",
+      "match": ["/tools/", "/calculators/", "/indicators/"]
+    },
+    { "label": "Обо мне", "href": "/about/" },
+    { "label": "Консультация", "href": "/consult/" }
+  ]
+}

@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import CTA from '../../components/CTA.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+
+const tools = [
+  {
+    title: 'Базовые формулы',
+    text: 'Подушка безопасности, прирост в процентах, правило 72 и оценка цели — четыре простых расчёта на одной странице.',
+    href: `${base}calculators/bazovye-formuly/`,
+    label: 'Открыть',
+  },
+  {
+    title: 'Сложный процент',
+    text: 'Как растёт капитал при регулярных взносах. График, сумма вложений и доход.',
+    href: `${base}calculators/slozhnyy-protsent/`,
+    label: 'Открыть',
+  },
+  {
+    title: 'Цена жизни в часах',
+    text: 'Практика из «Кошелёк или жизнь»: реальная часовая ставка и сколько часов работы стоит покупка.',
+    href: `${base}calculators/tsena-zhizni/`,
+    label: 'Открыть',
+  },
+  {
+    title: 'Ипотека: срок или платёж',
+    text: 'Сравнение трёх стратегий досрочного погашения: уменьшать срок, платёж или платёж с доплатой. График и таблица платежей.',
+    href: `${base}calculators/ipoteka/`,
+    label: 'Открыть',
+  },
+];
+---
+<BaseLayout
+  title="Калькуляторы"
+  description="Простые финансовые калькуляторы: подушка безопасности, прирост, правило 72, оценка цели, сложный процент, цена жизни в часах и стратегии досрочного погашения ипотеки. Без обещаний и инвестиционных рекомендаций."
+>
+  <section class="page-head">
+    <div class="container">
+      <Breadcrumbs
+        items={[
+          { label: 'Инструменты', href: base + 'tools/' },
+          { label: 'Калькуляторы' },
+        ]}
+      />
+      <span class="eyebrow">Инструменты</span>
+      <h1>Калькуляторы</h1>
+      <p>
+        Простые расчёты, которые помогают увидеть цифры. Все вычисления идут в браузере, данные никуда
+        не отправляются. Это не инвестиционные рекомендации и не гарантия доходности.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="calc-grid">
+        {tools.map((tool) => (
+          <a class="card calc-hub-card" href={tool.href}>
+            <h2>{tool.title}</h2>
+            <p>{tool.text}</p>
+            <span class="calc-hub-link">{tool.label} →</span>
+          </a>
+        ))}
+      </div>
+      <div class="hero-actions" style="margin-top:20px">
+        <a class="btn btn-ghost" href={base + 'indicators/'}>Индикаторы рынка →</a>
+      </div>
+    </div>
+  </section>
+
+  <CTA
+    title="Хочется разобрать свои цифры?"
+    text="Трекер помогает видеть реальные траты и доходы. А если нужен разговор — можно начать с консультации."
+  />
+</BaseLayout>

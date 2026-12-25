@@ -1,0 +1,363 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CTA from '../../components/CTA.astro';
+---
+<BaseLayout
+  title="Калькулятор сложного процента"
+  description="Калькулятор сложного процента с регулярными взносами: посмотрите, сколько вложили вы и сколько заработал процент. График и расчёт."
+>
+  <section class="page-head">
+    <div class="container">
+      <span class="eyebrow">Калькуляторы</span>
+      <h1>Сложный процент</h1>
+      <p>
+        Регулярные взносы и время. Посмотрите, как соотносятся ваши вложения и доход от процентов.
+        Расчёт номинальный: инфляция и налоги не учтены.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="calc-grid calc-grid-compound">
+        <div class="card calc-card">
+          <h2>Параметры</h2>
+          <div class="calc-fields">
+            <label class="calc-field">
+              <span>Начальная сумма, ₽</span>
+              <input class="form-input" id="ci-initial" type="number" min="0" step="10000" value="5000" />
+            </label>
+            <label class="calc-field">
+              <span>Взнос в месяц, ₽</span>
+              <input class="form-input" id="ci-monthly" type="number" min="0" step="1000" value="10000" />
+            </label>
+            <label class="calc-field">
+              <span>Срок, лет</span>
+              <input class="form-input" id="ci-years" type="number" min="1" step="1" value="10" />
+            </label>
+            <label class="calc-field">
+              <span>Доходность, % годовых</span>
+              <input class="form-input" id="ci-rate" type="number" min="0" step="0.5" value="10" />
+            </label>
+            <label class="calc-field calc-check">
+              <span><input type="checkbox" id="ci-reinvest" checked /> Реинвестировать доход</span>
+            </label>
+          </div>
+          <div class="calc-result" aria-live="polite">
+            <div class="calc-line"><span>Вы вложили (включая старт)</span><b id="ci-contributed">—</b></div>
+            <div class="calc-line"><span>Итоговая сумма</span><b id="ci-total">—</b></div>
+            <div class="calc-line"><span>Доход от процентов</span><b id="ci-growth">—</b></div>
+            <div class="calc-line"><span>Доход к вложениям</span><b id="ci-growth-pct">—</b></div>
+            <div class="calc-line"><span>Без реинвестирования</span><b id="ci-no-reinvest">—</b></div>
+            <div class="calc-line"><span>Разница стратегий</span><b id="ci-diff">—</b></div>
+          </div>
+          <p class="calc-note">
+            Ставка номинальная, месячная = годовая / 12. Взнос добавляется в конце месяца. Если
+            включено реинвестирование, проценты остаются на счёте; если выключено — накапливаются
+            отдельно и не приносят процент. Это не гарантия доходности.
+          </p>
+        </div>
+
+        <div class="card calc-card">
+          <h2>График</h2>
+          <div class="calc-chart">
+            <canvas id="ci-chart"></canvas>
+          </div>
+          <p class="calc-note">
+            Зелёная линия — сколько вы внесли. Оранжевая — накопленный доход. Фиолетовая — итог.
+            Разница между вложениями и итогом и есть работа сложного процента.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="card">
+        <div class="card-title">Динамика по годам</div>
+        <div class="calc-table-wrap">
+          <table class="calc-table">
+            <thead>
+              <tr>
+                <th>Период</th>
+                <th>Начальная сумма</th>
+                <th>Процентный доход</th>
+                <th>Вложения</th>
+                <th>Конечная сумма</th>
+              </tr>
+            </thead>
+            <tbody id="ci-table-body"></tbody>
+            <tfoot id="ci-table-foot"></tfoot>
+          </table>
+        </div>
+        <p class="calc-note" id="ci-table-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container prose" style="max-width:760px">
+      <h2>Как это работает</h2>
+      <p>
+        Сложный процент — это процент, начисленный на процент. В расчёте ставка номинальная:
+        <code>месячная = годовая / 12</code>. Проценты начисляются на сумму на начало месяца, взнос
+        добавляется в конце месяца.
+      </p>
+      <p>
+        <b>С реинвестированием:</b> проценты остаются на счёте и участвуют в следующих начислениях.
+      </p>
+      <p><code>Баланс = Баланс × (1 + ставка / 12) + взнос</code></p>
+      <p>
+        <b>Без реинвестирования:</b> проценты накапливаются отдельно, на них процент не начисляется.
+        Итог = вложено + накопленный доход.
+      </p>
+      <p>
+        Пример для проверки: 5 000 ₽ старт, 10 000 ₽/мес, 10 лет, 10% годовых. Вложено 1 205 000 ₽.
+        Первый месяц: 5 000 × 10% / 12 = 41,67 ₽. Без реинвестирования итог ≈ 1 805 000 ₽; с
+        реинвестированием ≈ 2 060 000 ₽.
+      </p>
+      <h2>Что не учтено</h2>
+      <ul>
+        <li>инфляция и реальная покупательная способность;</li>
+        <li>налоги с дохода;</li>
+        <li>комиссии, спреды и проскальзывание;</li>
+        <li>просадки и волатильность рынка;</li>
+        <li>изменение ставки.</li>
+      </ul>
+      <p>
+        Поэтому график стоит воспринимать как ориентир, а не обещание. Доходность не гарантирована.
+      </p>
+    </div>
+  </section>
+
+  <CTA
+    title="Хочется видеть свои реальные вложения?"
+    text="В трекере можно вести капитал и снимки активов, а на консультации — обсудить стратегию и привычки."
+  />
+</BaseLayout>
+
+<script is:inline src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script is:inline>
+  (function () {
+    var rub = new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+      maximumFractionDigits: 0,
+    });
+    var pct = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+    var chart = null;
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+    function num(id) {
+      var v = parseFloat(String($(id).value).replace(',', '.'));
+      return isFinite(v) ? v : 0;
+    }
+    function fmt(n) {
+      return rub.format(isFinite(n) ? n : 0);
+    }
+    var rub2 = new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    function fmt2(n) {
+      return rub2.format(isFinite(n) ? n : 0);
+    }
+
+    function update() {
+      var initial = num('ci-initial');
+      var monthly = num('ci-monthly');
+      var years = Math.max(1, Math.round(num('ci-years')));
+      var annual = num('ci-rate');
+      var monthlyRate = annual / 100 / 12;
+      var reinvest = $('ci-reinvest') ? $('ci-reinvest').checked : true;
+
+      var balance = initial;
+      var contributed = initial;
+      var simpleBase = initial;
+      var simpleInterest = 0;
+      var labels = ['0'];
+      var contributedData = [initial];
+      var compoundData = [initial];
+      var simpleData = [initial];
+      var compoundRows = [];
+      var simpleRows = [];
+
+      for (var y = 1; y <= years; y++) {
+        var compStart = balance;
+        var compContrib = 0;
+        var simpleStart = simpleBase;
+        var simpleYearInterest = 0;
+        var simpleContrib = 0;
+        for (var m = 0; m < 12; m++) {
+          balance = balance + balance * monthlyRate + monthly;
+          var si = simpleBase * monthlyRate;
+          simpleInterest += si;
+          simpleYearInterest += si;
+          simpleBase += monthly;
+          contributed += monthly;
+          compContrib += monthly;
+          simpleContrib += monthly;
+        }
+        labels.push(String(y));
+        contributedData.push(contributed);
+        compoundData.push(balance);
+        simpleData.push(simpleBase + simpleInterest);
+        compoundRows.push({
+          year: y,
+          start: compStart,
+          interest: balance - compStart - compContrib,
+          contrib: compContrib,
+          end: balance,
+        });
+        simpleRows.push({
+          year: y,
+          start: simpleStart,
+          interest: simpleYearInterest,
+          contrib: simpleContrib,
+          end: simpleBase,
+        });
+      }
+
+      var compoundFinal = balance;
+      var simpleFinal = simpleBase + simpleInterest;
+      var totalFinal = reinvest ? compoundFinal : simpleFinal;
+      var growth = totalFinal - contributed;
+      var growthPct = contributed > 0 ? (growth / contributed) * 100 : 0;
+      var totalData = reinvest ? compoundData : simpleData;
+      var incomeData = totalData.map(function (v, i) {
+        return v - contributedData[i];
+      });
+      var rows = reinvest ? compoundRows : simpleRows;
+      var totalInterest = totalFinal - contributed;
+
+      $('ci-contributed').textContent = fmt(contributed);
+      $('ci-total').textContent = fmt(totalFinal);
+      $('ci-growth').textContent = fmt(growth);
+      $('ci-growth-pct').textContent = pct.format(growthPct) + ' %';
+      $('ci-no-reinvest').textContent = fmt(simpleFinal);
+      $('ci-diff').textContent = fmt(compoundFinal - simpleFinal);
+
+      var tableBody = $('ci-table-body');
+      if (tableBody) {
+        tableBody.innerHTML = rows
+          .map(function (r) {
+            return (
+              '<tr><td>Год ' +
+              r.year +
+              '</td><td>' +
+              fmt2(r.start) +
+              '</td><td>' +
+              fmt2(r.interest) +
+              '</td><td>' +
+              fmt(r.contrib) +
+              '</td><td>' +
+              fmt2(r.end) +
+              '</td></tr>'
+            );
+          })
+          .join('');
+        var foot = $('ci-table-foot');
+        if (foot) {
+          foot.innerHTML =
+            '<tr><td>Итого</td><td>—</td><td>' +
+            fmt2(totalInterest) +
+            '</td><td>' +
+            fmt(monthly * 12 * years) +
+            '</td><td>' +
+            fmt2(totalFinal) +
+            '</td></tr>';
+        }
+        var note = $('ci-table-note');
+        if (note) {
+          var suffix = ' «Вложения» — только пополнения; стартовая сумма — в «Начальной сумме».';
+          note.textContent =
+            (reinvest
+              ? 'Проценты реинвестируются и входят в «Конечную сумму».'
+              : 'Без реинвестирования «Конечная сумма» — это вложенный капитал; процентный доход показан отдельно.') +
+            suffix;
+        }
+      }
+
+      var canvas = $('ci-chart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (chart) chart.destroy();
+      chart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Вложено',
+              data: contributedData,
+              borderColor: '#1f9d63',
+              backgroundColor: 'rgba(31,157,99,0.08)',
+              borderDash: [5, 4],
+              pointRadius: 0,
+              tension: 0.25,
+              fill: false,
+            },
+            {
+              label: 'Доход (накопленный)',
+              data: incomeData,
+              borderColor: '#d97706',
+              backgroundColor: 'rgba(217,119,6,0.08)',
+              pointRadius: 0,
+              tension: 0.25,
+              fill: false,
+            },
+            {
+              label: 'Итог',
+              data: totalData,
+              borderColor: '#5b54e8',
+              backgroundColor: 'rgba(91,84,232,0.12)',
+              pointRadius: 0,
+              tension: 0.25,
+              fill: true,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#5d6475', font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: function (c) {
+                  return ' ' + c.dataset.label + ': ' + fmt(c.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: '#5d6475', font: { size: 11 }, maxTicksLimit: 15 },
+              grid: { color: 'rgba(20,22,29,0.07)' },
+            },
+            y: {
+              ticks: {
+                color: '#5d6475',
+                font: { size: 11 },
+                callback: function (v) {
+                  return new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(v) + ' ₽';
+                },
+              },
+              grid: { color: 'rgba(20,22,29,0.07)' },
+            },
+          },
+        },
+      });
+    }
+
+    document.querySelectorAll('.calc-card input').forEach(function (input) {
+      input.addEventListener('input', update);
+      input.addEventListener('change', update);
+    });
+    update();
+  })();
+</script>

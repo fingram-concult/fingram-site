@@ -1,0 +1,57 @@
+---
+import nav from '../data/nav.json';
+
+const path = Astro.url.pathname;
+
+const isActive = (item: { href: string; match?: string[] }) => {
+  if (item.match?.some((prefix) => path.startsWith(prefix))) return true;
+  const clean = item.href.split('#')[0];
+  if (clean === '/') return path === '/' || path === '';
+  return path.startsWith(clean);
+};
+---
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href={nav.brand.href} aria-label={`${nav.brand.name} — на главную`}>
+      <span class="brand-mark">Ф</span>
+      <span class="brand-name">{nav.brand.name}</span>
+    </a>
+
+    <button class="nav-burger" type="button" data-nav-toggle aria-label="Открыть меню" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <nav class="site-nav" aria-label="Основная навигация">
+      {nav.items.map((item) =>
+        item.sections ? (
+          <>
+            <div class="nav-item has-children">
+              <button class="nav-link" type="button" data-submenu-toggle aria-expanded="false">
+                {item.label} <span class="nav-caret">▾</span>
+              </button>
+              <div class="nav-submenu">
+                {item.sections.map((section) => (
+                  <a href={item.href + section.hash}>{section.label}</a>
+                ))}
+              </div>
+            </div>
+            <div class="nav-sections-mobile">
+              <span class="nav-sections-title">{item.label}</span>
+              <div class="nav-sections-list">
+                {item.sections.map((section) => (
+                  <a href={item.href + section.hash}>{section.label}</a>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : item.cta ? (
+          <a class="btn btn-sm nav-cta" href={item.href}>{item.label}</a>
+        ) : (
+          <a class="nav-link" href={item.href} aria-current={isActive(item) ? 'page' : undefined}>
+            {item.label}
+          </a>
+        ),
+      )}
+    </nav>
+  </div>
+</header>

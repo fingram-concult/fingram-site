@@ -1,0 +1,137 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import MarketTicker from '../components/MarketTicker.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+
+const tools = [
+  {
+    icon: '🧮',
+    title: 'Калькуляторы',
+    text: 'Ипотека, сложный процент, цена жизни и базовые формулы. Считают в браузере, данные никуда не отправляются.',
+    href: `${base}calculators/`,
+    count: '4 инструмента',
+  },
+  {
+    icon: '📈',
+    title: 'Индикаторы',
+    text: 'Ключевая ставка, курсы ЦБ, золото, серебро, нефть, платина, RGBI, MCFTR, биткоин и инфляция. С источником и датой.',
+    href: `${base}indicators/`,
+    count: '12 показателей',
+  },
+];
+---
+
+<BaseLayout
+  title="Инструменты"
+  description="Калькуляторы и индикаторы рынка: ипотека, сложный процент, цена жизни, ключевая ставка, курсы ЦБ, золото, нефть, индексы Мосбиржи и инфляция."
+>
+  <section class="page-head">
+    <div class="container">
+      <span class="eyebrow">Калькуляторы и индикаторы</span>
+      <h1>Инструменты</h1>
+      <p>
+        Посчитать свои цифры и посмотреть контекст рынка. Всё работает в браузере, без
+        регистрации и без отправки данных на сервер.
+      </p>
+    </div>
+  </section>
+
+  <section class="tools-ticker-section">
+    <div class="container">
+      <MarketTicker />
+      <p class="tools-note">Срез на момент сборки. Это не инвестиционная рекомендация.</p>
+    </div>
+  </section>
+
+  <section class="section tools-section">
+    <div class="container">
+      <div class="tools-grid">
+        {tools.map((tool) => (
+          <a class="card tools-card" href={tool.href}>
+            <span class="tools-card__icon">{tool.icon}</span>
+            <h2>{tool.title}</h2>
+            <p>{tool.text}</p>
+            <span class="tools-card__count">{tool.count} →</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .tools-ticker-section {
+    padding: 4px 0 0;
+  }
+
+  .tools-note {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0;
+  }
+
+  .tools-section {
+    padding-top: 36px;
+  }
+
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .tools-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .tools-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 36px rgba(20, 22, 29, 0.08);
+  }
+
+  .tools-card__icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+
+  .tools-card h2 {
+    margin: 0;
+    font-size: 24px;
+  }
+
+  .tools-card p {
+    color: var(--muted);
+    font-size: 15px;
+    margin: 0;
+  }
+
+  .tools-card__count {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    .tools-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .tools-section {
+      padding-top: 28px;
+    }
+  }
+</style>

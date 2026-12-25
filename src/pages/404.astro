@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+---
+<BaseLayout title="Страница не найдена" noindex>
+  <section class="container center-page">
+    <div>
+      <h1>404</h1>
+      <p style="color:var(--muted);font-size:18px">
+        Такой страницы нет. Возможно, ссылка устарела.
+      </p>
+      <div class="hero-actions" style="justify-content:center">
+        <a class="btn" href={base}>На главную</a>
+        <a class="btn btn-ghost" href={base + 'blog/'}>В блог</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

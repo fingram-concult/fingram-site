@@ -1,0 +1,158 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Gallery from '../components/Gallery.astro';
+import { SITE } from '../consts';
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
+
+const education = [
+  'Институт Психологии г. Пермь (2009) — Психолог',
+  'Московский Гештальт Институт (МГИ) — Первая и Вторая ступени',
+  'Международная академия экспертизы и оценки г. Саратов (2023) — Финансовый консультант',
+  'ООО «Инфоурок» — Основы схема-терапии: когнитивно-поведенческое направление, 180 часов (2025)',
+  'ООО «Инфоурок» — Коучинг в коммерческих организациях: работа с топ-менеджментом, 180 часов (2025)',
+];
+
+const diplomas = [
+  { src: 'images/diplom_psychology.jpg', caption: 'Психология — Институт Психологии, Пермь' },
+  { src: 'images/certificates/geshtalt.webp', caption: 'Теория и практика гештальт-терапии — Московский гештальт институт, 2013' },
+  { src: 'images/diplom_tutor.jpg', caption: 'Финансовый консультант — МАЭО, Саратов' },
+  { src: 'images/certificates/kpt.webp', caption: 'Основы схема-терапии: когнитивно-поведенческое направление — ООО «Инфоурок», 2025' },
+  { src: 'images/sertificat-couch.jpg', caption: 'Коучинг в коммерческих организациях: работа с топ-менеджментом — ООО «Инфоурок», 2025' },
+];
+
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: SITE.author,
+  jobTitle: 'Аналитик данных, психолог',
+  description:
+    'Аналитик данных, психолог, сторонник бережливого подхода, автор курса «Конструктор денежных привычек» и трекера доходов и расходов.',
+  email: SITE.email,
+  image: new URL(base + 'images/author.jpg', Astro.site).toString(),
+  sameAs: [SITE.vk, SITE.b17, SITE.profi],
+};
+---
+<BaseLayout
+  title="Обо мне"
+  description="Аналитик данных, психолог, автор курса и трекера доходов и расходов. Про учёт, привычки и бережный подход к деньгам."
+>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(personJsonLd)} />
+
+  <section class="page-head">
+    <div class="container">
+      <span class="eyebrow">Автор</span>
+      <h1>Александр Гладких</h1>
+      <p>
+        Аналитик данных, психолог, сторонник бережливого подхода, автор курса
+        <a href={SITE.stepik} target="_blank" rel="noopener noreferrer">«Конструктор денежных привычек»</a>
+        и трекера доходов и расходов.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container about-grid">
+      <div class="about-avatar">
+        <img class="avatar-lg" src={`${base}images/author.jpg`} alt={SITE.author} width="400" height="400" />
+      </div>
+
+      <div class="about-text">
+        <p>Прочитав десятки книг, заметил, что алгоритм формирования достатка примерно такой:</p>
+        <ol>
+          <li>зарабатывать больше;</li>
+          <li>тратить меньше;</li>
+          <li>разницу сохранять и инвестировать;</li>
+          <li>многократно повторять 1, 2, 3.</li>
+        </ol>
+        <p>Но почему не всегда получается?</p>
+        <p>Знать и делать — разные вещи. Мешают страхи, привычки, установки, усталость.</p>
+        <p>
+          Аналитика помогает оценивать риски, делать выводы и принимать решения. Психология
+          помогает заботиться о себе, своих потребностях и комфорте. Вместе это даёт осознанное
+          движение к целям и понимание границ собственных возможностей.
+        </p>
+        <p>
+          На сайте доступен трекер — для учёта и анализа.
+          <a href={base + 'blog/'}>В блоге</a> можно найти ответы на волнующие вас темы.
+          Кроме этого, иногда важно обсудить сомнения и трудности с другими, разделить переживания
+          и опыт. Для этого вы можете <a href={base + 'consult/'}>обратиться ко мне</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container about-lists">
+      <div class="card">
+        <h3>С чем можно прийти</h3>
+        <ul class="list-check">
+          <li>персональный разбор расходов — по выписке из банка или по трекеру;</li>
+          <li>начинаете вести учёт и бросаете;</li>
+          <li>траты вызывают вину или тревогу;</li>
+          <li>страшно сделать первый шаг или не верите в свои силы;</li>
+          <li>сложно договариваться о деньгах в семье или паре;</li>
+          <li>сложно поставить цель и двигаться к ней.</li>
+        </ul>
+        <p class="about-note">Это не психотерапия. Количество и частота встреч — индивидуально.</p>
+      </div>
+
+      <div class="card">
+        <h3>Чего здесь нет</h3>
+        <ul class="list-no">
+          <li>инвестиционных рекомендаций;</li>
+          <li>финансового плана, составленного за вас;</li>
+          <li>обещаний доходности и «финансовой свободы»;</li>
+          <li>продажи продуктов и консультаций по налогам, страхованию, бухучёту.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Образование</span>
+        <h2>Профессиональная база</h2>
+      </div>
+      <div class="card">
+        <ul class="list-check">
+          {education.map((item) => <li>{item}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Документы</span>
+        <h2>Дипломы и сертификаты</h2>
+      </div>
+      <Gallery
+        id="diplomas"
+        variant="docs"
+        items={diplomas.map((item) => ({
+          src: `${base}${item.src}`,
+          alt: item.caption,
+          caption: item.caption,
+        }))}
+      />
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Контакты</span>
+        <h2>Связаться</h2>
+      </div>
+      <div class="contact-links">
+        <a class="btn" href={`mailto:${SITE.email}`}>{SITE.email}</a>
+        <a class="btn btn-ghost" href={SITE.vk} target="_blank" rel="noopener noreferrer">ВКонтакте</a>
+        <a class="btn btn-ghost" href={SITE.b17} target="_blank" rel="noopener noreferrer">b17.ru</a>
+        <a class="btn btn-ghost" href={SITE.profi} target="_blank" rel="noopener noreferrer">Profi.ru</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
