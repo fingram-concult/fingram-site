@@ -270,12 +270,19 @@ for (const card of cards) {
 
     function draw(points, cfg, useLog) {
       const W = Math.max(Math.round(bodyEl.clientWidth || 760), 280);
-      const mobile = W <= 640;
-      const H = mobile
-        ? Math.max(240, Math.min(Math.round(W * 1.1), Math.round(window.innerHeight * 0.52)))
-        : 320;
+      const compact = window.matchMedia('(pointer: coarse) and (max-width: 1024px), (max-width: 640px), (max-height: 560px) and (max-width: 1024px)').matches;
+      let H = 320;
+      if (compact) {
+        const dialogBox = dialog.getBoundingClientRect();
+        const statsBox = statsEl.getBoundingClientRect();
+        const padBottom = Number.parseFloat(window.getComputedStyle(dialog).paddingBottom) || 0;
+        const available = Math.round(
+          dialogBox.height - (bodyEl.getBoundingClientRect().top - dialogBox.top) - statsBox.height - padBottom - 28,
+        );
+        H = Math.max(160, Math.min(available > 120 ? available : Math.round(window.innerHeight * 0.45), Math.round(W * 1.5)));
+      }
       const padL = 14;
-      const padR = mobile ? 56 : 74;
+      const padR = compact ? 56 : 74;
       const padT = 18;
       const padB = 30;
       const values = points.map((point) => point[1]);
@@ -808,6 +815,52 @@ for (const card of cards) {
 
     .ind-dialog__periods {
       margin: 12px 0 8px;
+    }
+  }
+
+  @media (pointer: coarse) and (max-width: 1024px), (max-height: 560px) and (max-width: 1024px) {
+    .ind-dialog {
+      position: fixed;
+      inset: 0;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow-y: auto;
+      padding: 12px 14px calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .ind-dialog__periods {
+      margin: 10px 0 6px;
+    }
+
+    .ind-dialog__chart {
+      margin-top: 2px;
+    }
+
+    .ind-dialog__stats {
+      margin: 8px 0 0;
+    }
+  }
+
+  @media (max-height: 520px) {
+    .ind-dialog__head h3 {
+      font-size: 16px;
+    }
+
+    .ind-dialog__sub {
+      display: none;
+    }
+
+    .ind-dialog__readout {
+      font-size: 14px;
+      margin-top: 2px;
+    }
+
+    .ind-dialog__periods {
+      margin: 6px 0 4px;
+    }
+
+    .ind-dialog__stats {
+      font-size: 12px;
     }
   }
 </style>
