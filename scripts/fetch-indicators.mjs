@@ -5,10 +5,13 @@
  * Sources:
  *  - CBR key rate: SOAP DailyInfo.asmx (KeyRate)
  *  - CBR FX: cbr-xml-daily.ru JSON, fallback to cbr.ru XML_daily.asp
- *  - Gold: MOEX ISS history GLDRUB_TOM (CETS)
- *  - RGBI / MCFTR: MOEX ISS history (SNDX / RTSI)
+ *  - CBR FX history: cbr.ru XML_dynamic.asp (USD / EUR / CNY)
+ *  - Precious metals: cbr.ru xml_metall.asp (учётные цены, ₽ за грамм)
+ *  - OFZ 10y: cbr.ru hd_base/zcyc_params (кривая бескупонной доходности)
+ *  - Brent: Yahoo Finance BZ=F (front-month futures)
  *  - BTC: CoinGecko, fallback Binance + CBR USD
  *  - CPI: roschart.ru (Rosstat CPI, monthly index chain)
+ *  - Unemployment: roschart.ru (Rosstat annual rate)
  *
  * Output:
  *  - src/data/indicators.json          current snapshot
@@ -17,7 +20,7 @@
  * Usage:
  *   node scripts/fetch-indicators.mjs
  *   node scripts/fetch-indicators.mjs --json
- *   node scripts/fetch-indicators.mjs --backfill=7
+ *   node scripts/fetch-indicators.mjs --days=730
  *   node scripts/fetch-indicators.mjs --no-history
  *   ROSCHART_API_KEY=rk_... node scripts/fetch-indicators.mjs
  */
@@ -46,7 +49,7 @@ const HISTORY = getArg('--history') || DEFAULT_HISTORY;
 const WRITE_HISTORY = !args.has('--no-history');
 const PRINT_JSON = args.has('--json');
 const STRICT = args.has('--strict');
-const BACKFILL = Number(getArg('--backfill') || 0) || 0;
+const HISTORY_DAYS = Math.max(Number(getArg('--days') || getArg('--backfill') || 0) || 1825, 90);
 
 const warnings = [];
 
@@ -75,6 +78,16 @@ function num(value) {
 function isoDaysAgo(days, from = new Date()) {
   const d = new Date(from.getTime() - days * 24 * 60 * 60 * 1000);
   return d.toISOString().slice(0, 10);
+}
+
+function cbrDate(iso) {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function cbrDateDots(iso) {
+  const [year, month, day] = iso.split('-');
+  return `${day}.${month}.${year}`;
 }
 
 function monthOffset(isoDate, months) {
@@ -181,28 +194,31 @@ async function getCbrFx() {
   }
 }
 
-async function getCbrFxSeries(days = 7) {
-  const map = new Map();
-  for (let offset = days + 5; offset >= 0; offset -= 1) {
-    const iso = isoDaysAgo(offset);
-    const [year, month, day] = iso.split('-');
-    const url = `https://www.cbr-xml-daily.ru/archive/${year}/${month}/${day}/daily_json.js`;
-    try {
-      const json = await fetchJson(url);
-      const asOf = String(json.Date || '').slice(0, 10);
-      if (!asOf) continue;
-      const row = { date: asOf };
-      for (const code of ['USD', 'EUR', 'CNY']) {
-        const item = json.Valute?.[code];
-        if (!item) continue;
-        row[code.toLowerCase()] = round(num(item.Value) / (num(item.Nominal) || 1), 4);
-      }
-      if (row.usd && row.eur && row.cny) map.set(asOf, row);
-    } catch (error) {
-      if (!/404/.test(error.message)) warn('cbr-fx-history', `${iso}: ${error.message}`);
+const CBR_FX_IDS = { usd: 'R01235', eur: 'R01239', cny: 'R01375' };
+
+async function getCbrFxSeries(days = 1825) {
+  const from = cbrDate(isoDaysAgo(days));
+  const to = cbrDate(mskNow().date);
+  const result = {};
+  for (const [id, valNmRq] of Object.entries(CBR_FX_IDS)) {
+    const xml = await fetchText(
+      `https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=${from}&date_req2=${to}&VAL_NM_RQ=${valNmRq}`,
+      { encoding: 'windows-1251', timeout: 60000 },
+    );
+    const points = [];
+    for (const match of xml.matchAll(
+      /<Record Date="(\d{2})\.(\d{2})\.(\d{4})"[^>]*>\s*<Nominal>([^<]+)<\/Nominal>\s*<Value>([^<]+)<\/Value>/g,
+    )) {
+      const date = `${match[3]}-${match[2]}-${match[1]}`;
+      const nominal = num(match[4]) || 1;
+      const value = num(match[5]) / nominal;
+      if (Number.isFinite(value) && value > 0) points.push({ date, value: round(value, 4) });
     }
+    points.sort((a, b) => a.date.localeCompare(b.date));
+    if (!points.length) throw new Error(`no rows for ${id}`);
+    result[id] = points;
   }
-  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-days);
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -238,109 +254,114 @@ async function getKeyRateSeries(days = 120) {
   return points;
 }
 
-async function getKeyRate() {
-  const points = await getKeyRateSeries();
-  const last = points[points.length - 1];
-  return { asOf: last.date, value: last.value };
+async function getKeyRateSeriesSafe(days = 120) {
+  try {
+    return await getKeyRateSeries(days);
+  } catch (error) {
+    // SOAP may reject long ranges; fall back to the last year.
+    if (days <= 400) throw error;
+    warn('key-rate', `${error.message}; retrying with 400 days`);
+    return getKeyRateSeries(400);
+  }
 }
 
 /* ------------------------------------------------------------------ */
-/* MOEX                                                                */
+/* Precious metals (CBR accounting prices, RUB per gram)               */
 /* ------------------------------------------------------------------ */
 
-async function moexHistory({ secid, board, engine, market, days = 60 }) {
-  const from = isoDaysAgo(days);
-  const boardPart = board ? `/boards/${board}` : '';
-  const url =
-    `https://iss.moex.com/iss/history/engines/${engine}/markets/${market}` +
-    `${boardPart}/securities/${secid}.json?iss.meta=off&from=${from}`;
-  const json = await fetchJson(url);
-  const columns = json.history?.columns || [];
-  const rows = json.history?.data || [];
-  const idx = Object.fromEntries(columns.map((c, i) => [c, i]));
-  if (idx.TRADEDATE === undefined || idx.CLOSE === undefined) {
-    throw new Error('unexpected history columns');
-  }
-  const items = [];
-  for (const row of rows) {
-    const tradeDate = row[idx.TRADEDATE];
-    const close = num(row[idx.CLOSE]);
-    const rowBoard = idx.BOARDID === undefined ? null : row[idx.BOARDID];
-    if (board && rowBoard && rowBoard !== board) continue;
-    if (!tradeDate || !Number.isFinite(close) || close <= 0) continue;
-    items.push({ date: tradeDate, close });
-  }
-  items.sort((a, b) => a.date.localeCompare(b.date));
-  const today = mskNow().date;
-  const completed = items.filter((item) => item.date < today);
-  const source = completed.length ? completed : items;
-  if (!source.length) throw new Error('no completed history rows');
-  return source;
-}
+const METALS = {
+  gold: { code: '1', unit: '₽/г', digits: 0 },
+  silver: { code: '2', unit: '₽/г', digits: 2 },
+  platinum: { code: '3', unit: '₽/г', digits: 0 },
+};
 
-function closeFromSeries(history) {
-  const last = history[history.length - 1];
-  const previous = history[history.length - 2];
-  const monthAgoDate = monthOffset(last.date, -1);
-  let monthBase = null;
-  for (let i = history.length - 2; i >= 0; i -= 1) {
-    if (history[i].date <= monthAgoDate) {
-      monthBase = history[i];
-      break;
-    }
-  }
-  const changeDay = previous ? round((last.close / previous.close - 1) * 100, 2) : null;
-  const changeMonth = monthBase ? round((last.close / monthBase.close - 1) * 100, 2) : null;
-  return { asOf: last.date, value: round(last.close, 4), changeDay, changeMonth };
-}
-
-async function getMoexClose(config) {
-  return closeFromSeries(await moexHistory(config));
-}
-
-async function getBrentContract() {
-  const json = await fetchJson(
-    'https://iss.moex.com/iss/engines/futures/markets/forts/securities.json?iss.meta=off',
+async function getCbrMetalsSeries(days = 1825) {
+  const from = cbrDate(isoDaysAgo(days));
+  const to = cbrDate(mskNow().date);
+  const xml = await fetchText(
+    `https://www.cbr.ru/scripts/xml_metall.asp?date_req1=${from}&date_req2=${to}`,
+    { encoding: 'windows-1251', timeout: 90000 },
   );
-  const columns = json.securities?.columns || [];
-  const rows = json.securities?.data || [];
-  const idx = Object.fromEntries(columns.map((column, index) => [column, index]));
-  const today = mskNow().date;
-  const candidates = rows
-    .filter((row) => row[idx.ASSETCODE] === 'BR' && String(row[idx.LASTTRADEDATE]) >= today)
-    .map((row) => ({ secid: row[idx.SECID], lastTradeDate: row[idx.LASTTRADEDATE] }))
-    .sort((a, b) => String(a.lastTradeDate).localeCompare(String(b.lastTradeDate)));
-  if (!candidates.length) throw new Error('no front-month BR futures');
-  return candidates[0].secid;
+  const series = { gold: [], silver: [], platinum: [] };
+  const byCode = Object.fromEntries(Object.entries(METALS).map(([id, cfg]) => [cfg.code, id]));
+  for (const match of xml.matchAll(/<Record Date="([^"]+)" Code="(\d)">([\s\S]*?)<\/Record>/g)) {
+    const id = byCode[match[2]];
+    if (!id) continue;
+    const [day, month, year] = match[1].split('.');
+    const date = `${year}-${month}-${day}`;
+    const sell = num(match[3].match(/<Sell>([^<]+)<\/Sell>/)?.[1]);
+    const buy = num(match[3].match(/<Buy>([^<]+)<\/Buy>/)?.[1]);
+    const value = Number.isFinite(sell) && sell > 0 ? sell : buy;
+    if (!Number.isFinite(value) || value <= 0) continue;
+    series[id].push({ date, value: round(value, 4) });
+  }
+  for (const [id, points] of Object.entries(series)) {
+    points.sort((a, b) => a.date.localeCompare(b.date));
+    if (!points.length) throw new Error(`no ${id} rows in xml_metall`);
+  }
+  return series;
 }
 
-async function getBrentSeries(days = 60) {
-  const secid = await getBrentContract();
-  const url =
-    `https://iss.moex.com/iss/history/engines/futures/markets/forts/securities/${secid}.json` +
-    `?iss.meta=off&from=${isoDaysAgo(days)}`;
-  const json = await fetchJson(url);
-  const columns = json.history?.columns || [];
-  const rows = json.history?.data || [];
-  const idx = Object.fromEntries(columns.map((column, index) => [column, index]));
-  if (idx.TRADEDATE === undefined || idx.CLOSE === undefined) {
-    throw new Error('unexpected Brent history columns');
-  }
-  const today = mskNow().date;
+/* ------------------------------------------------------------------ */
+/* OFZ 10y yield (CBR zero-coupon yield curve)                         */
+/* ------------------------------------------------------------------ */
+
+const ZCYC_YEARS_COLUMN = 9; // 0.25, 0.5, 0.75, 1, 2, 3, 5, 7, 10, 15, 20, 30
+
+async function getOfz10Series(days = 1825) {
+  const from = cbrDateDots(isoDaysAgo(days));
+  const to = cbrDateDots(mskNow().date);
+  const html = await fetchText(
+    `https://www.cbr.ru/hd_base/zcyc_params/?UniDbQuery.Posted=True&UniDbQuery.From=${from}&UniDbQuery.To=${to}`,
+    { encoding: 'windows-1251', timeout: 120000 },
+  );
   const points = [];
-  for (const row of rows) {
-    const date = row[idx.TRADEDATE];
-    const close = num(row[idx.SETTLEPRICE]) || num(row[idx.CLOSE]);
-    if (!date || date >= today || !Number.isFinite(close) || close <= 0) continue;
-    points.push({ date, close });
+  for (const chunk of html.split('<tr')) {
+    const stamp = chunk.match(/DateTo=(\d{2})\.(\d{2})\.(\d{4})/);
+    if (!stamp) continue;
+    const cells = [...chunk.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) =>
+      m[1].replace(/<[^>]+>/g, '').trim(),
+    );
+    const value = num(cells[ZCYC_YEARS_COLUMN]);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    points.push({ date: `${stamp[3]}-${stamp[2]}-${stamp[1]}`, value: round(value, 2) });
   }
   points.sort((a, b) => a.date.localeCompare(b.date));
-  if (!points.length) throw new Error('no Brent history rows');
+  if (!points.length) throw new Error('no yield curve rows');
   return points;
 }
 
-async function getBrentClose() {
-  return closeFromSeries(await getBrentSeries());
+/* ------------------------------------------------------------------ */
+/* Brent (Yahoo Finance)                                               */
+/* ------------------------------------------------------------------ */
+
+function yahooRange(days) {
+  if (days > 400) return '5y';
+  if (days > 100) return '1y';
+  if (days > 35) return '6mo';
+  return '3mo';
+}
+
+async function getBrentSeries(days = 1825) {
+  const url =
+    'https://query1.finance.yahoo.com/v8/finance/chart/BZ=F' +
+    `?range=${yahooRange(days)}&interval=1d&includePrePost=false`;
+  const json = await fetchJson(url, { timeout: 40000, retries: 2 });
+  const result = json.chart?.result?.[0];
+  const stamps = result?.timestamp || [];
+  const closes = result?.indicators?.quote?.[0]?.close || [];
+  const today = mskNow().date;
+  const points = [];
+  for (let i = 0; i < stamps.length; i += 1) {
+    const close = num(closes[i]);
+    if (!Number.isFinite(close) || close <= 0) continue;
+    const date = new Date(stamps[i] * 1000 + MSK_OFFSET_MS).toISOString().slice(0, 10);
+    if (date >= today) continue;
+    points.push({ date, value: round(close, 2) });
+  }
+  points.sort((a, b) => a.date.localeCompare(b.date));
+  if (!points.length) throw new Error('no Brent rows from Yahoo');
+  return points;
 }
 
 /* ------------------------------------------------------------------ */
@@ -385,7 +406,9 @@ async function getBtc(usdRate) {
   };
 }
 
-async function getBtcSeries(days = 7) {
+async function getBtcSeries(days = 30) {
+  // Public CoinGecko API caps daily history at 365 days.
+  const span = Math.min(days, 365);
   const toMap = (prices) => {
     const map = new Map();
     for (const [ts, price] of prices || []) {
@@ -396,19 +419,20 @@ async function getBtcSeries(days = 7) {
   };
   const base = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart';
   const [rubJson, usdJson] = await Promise.all([
-    fetchJson(`${base}?vs_currency=rub&days=${days}&interval=daily`),
-    fetchJson(`${base}?vs_currency=usd&days=${days}&interval=daily`),
+    fetchJson(`${base}?vs_currency=rub&days=${span}&interval=daily`),
+    fetchJson(`${base}?vs_currency=usd&days=${span}&interval=daily`),
   ]);
   const rubMap = toMap(rubJson.prices);
   const usdMap = toMap(usdJson.prices);
-  return [...rubMap.keys()]
+  const points = [...rubMap.keys()]
     .sort()
     .map((date) => ({
       date,
       rub: round(rubMap.get(date), 2),
       usd: round(usdMap.get(date), 2),
-    }))
-    .slice(-days);
+    }));
+  if (!points.length) throw new Error('no CoinGecko series');
+  return points;
 }
 
 /* ------------------------------------------------------------------ */
@@ -490,7 +514,7 @@ async function getCpi() {
   };
 }
 
-async function getCpiSeries(months = 12) {
+async function getCpiSeries(months = 60) {
   const { pairs } = await loadCpiDataset();
   const points = [];
   for (let i = 11; i < pairs.length; i += 1) {
@@ -503,6 +527,30 @@ async function getCpiSeries(months = 12) {
     });
   }
   return points.slice(-months);
+}
+
+/* ------------------------------------------------------------------ */
+/* Unemployment (Rosstat annual rate, roschart HTML table)             */
+/* ------------------------------------------------------------------ */
+
+async function getUnemploymentSeries() {
+  const url = 'https://roschart.ru/pokazateli/uroven-bezraboticy-po-godam';
+  const html = await fetchText(url, { timeout: 40000 });
+  const points = [];
+  for (const chunk of html.split('<tr')) {
+    const cells = [...chunk.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) =>
+      m[1].replace(/<[^>]+>/g, '').trim(),
+    );
+    if (cells.length < 2) continue;
+    const year = cells[0];
+    if (!/^\d{4}$/.test(year)) continue;
+    const value = num(cells[1].replace('%', ''));
+    if (!Number.isFinite(value) || value <= 0) continue;
+    points.push({ date: `${year}-12-31`, value: round(value, 1) });
+  }
+  points.sort((a, b) => a.date.localeCompare(b.date));
+  if (points.length < 3) throw new Error('no unemployment rows');
+  return { points, url };
 }
 
 /* ------------------------------------------------------------------ */
@@ -521,9 +569,45 @@ async function readJsonIfExists(path) {
   }
 }
 
+function lastClose(points) {
+  const last = points[points.length - 1];
+  const previous = points[points.length - 2];
+  const monthAgoDate = monthOffset(last.date, -1);
+  let monthBase = null;
+  for (let i = points.length - 2; i >= 0; i -= 1) {
+    if (points[i].date <= monthAgoDate) {
+      monthBase = points[i];
+      break;
+    }
+  }
+  return {
+    asOf: last.date,
+    value: round(last.value, 4),
+    changeDay: previous ? round((last.value / previous.value - 1) * 100, 2) : null,
+    changeMonth: monthBase ? round((last.value / monthBase.value - 1) * 100, 2) : null,
+  };
+}
+
+function lastDiff(points) {
+  const last = points[points.length - 1];
+  const previous = points[points.length - 2];
+  return {
+    asOf: last.date,
+    value: round(last.value, 4),
+    changePrev: previous ? round(last.value - previous.value, 2) : null,
+  };
+}
+
+function lastDiffDay(points) {
+  const { changePrev, ...rest } = lastDiff(points);
+  return { ...rest, changeDay: changePrev };
+}
+
 function historyPoint(id, entry) {
   switch (id) {
     case 'keyRate':
+    case 'ofz10':
+    case 'unemployment':
       return { date: entry.asOf, value: entry.value };
     case 'usd':
     case 'eur':
@@ -533,8 +617,6 @@ function historyPoint(id, entry) {
     case 'silver':
     case 'oil':
     case 'platinum':
-    case 'rgbi':
-    case 'mcftr':
       return {
         date: entry.asOf,
         value: entry.value,
@@ -555,15 +637,18 @@ function historyPoint(id, entry) {
   }
 }
 
+const HISTORY_MONTHS = Math.round(HISTORY_DAYS / 30) + 2;
+
 function trimHistory(points) {
   if (!points.length) return points;
   const sorted = [...points].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (sorted.length <= 100) return sorted;
   const lastDate = String(sorted[sorted.length - 1].date);
   const lastMonth = lastDate.length === 7 ? `${lastDate}-01` : lastDate.slice(0, 10);
-  const cutoffMonth = monthOffset(lastMonth, -24).slice(0, 7);
+  const cutoffMonth = monthOffset(lastMonth, -HISTORY_MONTHS).slice(0, 7);
   return sorted
     .filter((point) => String(point.date).slice(0, 7) >= cutoffMonth)
-    .slice(-800);
+    .slice(-Math.round(HISTORY_DAYS * 0.8));
 }
 
 function mergeHistory(previous, items) {
@@ -592,108 +677,40 @@ function formatValue(id, entry) {
   }
   const suffix = entry.unit ? ` ${entry.unit}` : '';
   let text = `${entry.value.toLocaleString('ru-RU')}${suffix}`;
-  if (entry.changeDay != null) text += ` (день ${entry.changeDay > 0 ? '+' : ''}${entry.changeDay}%)`;
+  if (id === 'ofz10' && entry.changeDay != null) {
+    text += ` (день ${entry.changeDay > 0 ? '+' : ''}${entry.changeDay} п.п.)`;
+  } else if (entry.changePrev != null) {
+    text += ` (г/г ${entry.changePrev > 0 ? '+' : ''}${entry.changePrev} п.п.)`;
+  } else if (entry.changeDay != null) {
+    text += ` (день ${entry.changeDay > 0 ? '+' : ''}${entry.changeDay}%)`;
+  }
   return text;
 }
 
 /* ------------------------------------------------------------------ */
-/* Backfill                                                            */
+/* History serialisation (one point per line, stable order)            */
 /* ------------------------------------------------------------------ */
+
+function stringifyHistory(history) {
+  const ids = Object.keys(history.series);
+  const lines = ['{', `  "updatedAt": ${JSON.stringify(history.updatedAt)},`, '  "series": {'];
+  ids.forEach((id, index) => {
+    const points = history.series[id] || [];
+    lines.push(`    ${JSON.stringify(id)}: [`);
+    points.forEach((point, i) => {
+      lines.push(`      ${JSON.stringify(point)}${i === points.length - 1 ? '' : ','}`);
+    });
+    lines.push(`    ]${index === ids.length - 1 ? '' : ','}`);
+  });
+  lines.push('  }', '}');
+  return `${lines.join('\n')}\n`;
+}
 
 function mergePoints(series, id, points) {
   if (!points || !points.length) return;
   const incomingDates = new Set(points.map((point) => String(point.date)));
   const kept = (series[id] || []).filter((point) => !incomingDates.has(String(point.date)));
   series[id] = trimHistory([...kept, ...points]);
-}
-
-function pointsFromCloseSeries(history) {
-  return history.map((entry, index) => {
-    const previous = history[index - 1] || null;
-    const monthAgoDate = monthOffset(entry.date, -1);
-    let monthBase = null;
-    for (let j = index - 1; j >= 0; j -= 1) {
-      if (history[j].date <= monthAgoDate) {
-        monthBase = history[j];
-        break;
-      }
-    }
-    return {
-      date: entry.date,
-      value: round(entry.close, 4),
-      changeDay: previous ? round((entry.close / previous.close - 1) * 100, 2) : null,
-      changeMonth: monthBase ? round((entry.close / monthBase.close - 1) * 100, 2) : null,
-    };
-  });
-}
-
-async function backfillHistory(series, days) {
-  const next = { ...series };
-
-  try {
-    const fx = await getCbrFxSeries(days);
-    mergePoints(next, 'usd', fx.filter((r) => r.usd != null).map((r) => ({ date: r.date, value: r.usd })));
-    mergePoints(next, 'eur', fx.filter((r) => r.eur != null).map((r) => ({ date: r.date, value: r.eur })));
-    mergePoints(next, 'cny', fx.filter((r) => r.cny != null).map((r) => ({ date: r.date, value: r.cny })));
-  } catch (error) {
-    warn('backfill-fx', error.message);
-  }
-
-  try {
-    const keyRate = await getKeyRateSeries(Math.max(days + 10, 30));
-    mergePoints(next, 'keyRate', keyRate);
-  } catch (error) {
-    warn('backfill-key-rate', error.message);
-  }
-
-  const moexConfigs = {
-    gold: { secid: 'GLDRUB_TOM', board: 'CETS', engine: 'currency', market: 'selt' },
-    silver: { secid: 'SLVRUB_TOM', board: 'CETS', engine: 'currency', market: 'selt' },
-    platinum: { secid: 'PLTRUB_TOM', board: 'CETS', engine: 'currency', market: 'selt' },
-    rgbi: { secid: 'RGBI', board: 'SNDX', engine: 'stock', market: 'index' },
-    mcftr: { secid: 'MCFTR', board: 'RTSI', engine: 'stock', market: 'index' },
-  };
-  for (const [id, config] of Object.entries(moexConfigs)) {
-    try {
-      const history = await moexHistory({ ...config, days: Math.max(days + 40, 60) });
-      mergePoints(next, id, pointsFromCloseSeries(history).slice(-days));
-    } catch (error) {
-      warn(`backfill-${id}`, error.message);
-    }
-  }
-
-  try {
-    const history = await getBrentSeries(Math.max(days + 40, 60));
-    mergePoints(next, 'oil', pointsFromCloseSeries(history).slice(-days));
-  } catch (error) {
-    warn('backfill-oil', error.message);
-  }
-
-  try {
-    const btc = await getBtcSeries(days);
-    const points = btc.map((entry, index) => {
-      const previous = btc[index - 1] || null;
-      return {
-        date: entry.date,
-        rub: entry.rub,
-        usd: entry.usd,
-        change24h:
-          previous && previous.rub ? round((entry.rub / previous.rub - 1) * 100, 2) : null,
-      };
-    });
-    mergePoints(next, 'btc', points);
-  } catch (error) {
-    warn('backfill-btc', error.message);
-  }
-
-  try {
-    const cpi = await getCpiSeries(Math.max(days, 12));
-    mergePoints(next, 'cpi', cpi);
-  } catch (error) {
-    warn('backfill-cpi', error.message);
-  }
-
-  return next;
 }
 
 /* ------------------------------------------------------------------ */
@@ -704,7 +721,13 @@ async function main() {
   const previous = await readJsonIfExists(OUT);
   const previousHistory = await readJsonIfExists(HISTORY);
   const items = {};
+  const series = { ...(previousHistory?.series || {}) };
   const now = mskNow();
+
+  const stale = (id, fallback, error) => {
+    const prev = previous?.items?.[id];
+    return prev ? { ...prev, stale: true, error: String(error.message) } : { ...fallback, stale: true, error: String(error.message) };
+  };
 
   let fx = null;
   try {
@@ -722,98 +745,94 @@ async function main() {
   } catch (error) {
     warn('cbr-fx', error.message);
     for (const id of ['usd', 'eur', 'cny']) {
-      const prev = previous?.items?.[id];
-      items[id] = prev
-        ? { ...prev, stale: true, error: String(error.message) }
-        : { value: null, unit: '₽', asOf: null, source: 'ЦБ РФ', stale: true, error: String(error.message) };
+      items[id] = stale(id, { value: null, unit: '₽', asOf: null, source: 'ЦБ РФ' }, error);
     }
   }
 
   try {
-    const keyRate = await getKeyRate();
+    const fxSeries = await getCbrFxSeries(HISTORY_DAYS);
+    for (const [id, points] of Object.entries(fxSeries)) mergePoints(series, id, points);
+  } catch (error) {
+    warn('cbr-fx-history', error.message);
+  }
+
+  try {
+    const keyRate = await getKeyRateSeriesSafe(HISTORY_DAYS);
+    mergePoints(series, 'keyRate', keyRate);
+    const last = keyRate[keyRate.length - 1];
     items.keyRate = item({
-      value: round(keyRate.value, 2),
+      value: round(last.value, 2),
       unit: '%',
-      asOf: keyRate.asOf,
+      asOf: last.date,
       source: 'ЦБ РФ',
       url: 'https://www.cbr.ru/hd_base/KeyRate/',
     });
   } catch (error) {
     warn('key-rate', error.message);
-    const prev = previous?.items?.keyRate;
-    items.keyRate = prev
-      ? { ...prev, stale: true, error: String(error.message) }
-      : { value: null, unit: '%', asOf: null, source: 'ЦБ РФ', stale: true, error: String(error.message) };
+    items.keyRate = stale('keyRate', { value: null, unit: '%', asOf: null, source: 'ЦБ РФ' }, error);
   }
 
-  const metals = {
-    gold: { secid: 'GLDRUB_TOM', unit: '₽/г' },
-    silver: { secid: 'SLVRUB_TOM', unit: '₽/г' },
-    platinum: { secid: 'PLTRUB_TOM', unit: '₽/г' },
-  };
-  for (const [id, config] of Object.entries(metals)) {
-    try {
-      const value = await getMoexClose({
-        secid: config.secid,
-        board: 'CETS',
-        engine: 'currency',
-        market: 'selt',
-      });
+  try {
+    const metals = await getCbrMetalsSeries(HISTORY_DAYS);
+    for (const [id, points] of Object.entries(metals)) {
+      mergePoints(series, id, points);
       items[id] = item({
-        ...value,
-        unit: config.unit,
-        source: 'MOEX',
-        url: `https://www.moex.com/ru/issue.aspx?board=CETS&code=${config.secid}`,
+        ...lastClose(points),
+        unit: METALS[id].unit,
+        source: 'ЦБ РФ, учётная цена',
+        url: 'https://www.cbr.ru/hd_base/metall/',
       });
-    } catch (error) {
-      warn(id, error.message);
-      const prev = previous?.items?.[id];
-      items[id] = prev
-        ? { ...prev, stale: true, error: String(error.message) }
-        : { value: null, unit: config.unit, asOf: null, source: 'MOEX', stale: true, error: String(error.message) };
+    }
+  } catch (error) {
+    warn('metals', error.message);
+    for (const [id, config] of Object.entries(METALS)) {
+      items[id] = stale(
+        id,
+        { value: null, unit: config.unit, asOf: null, source: 'ЦБ РФ, учётная цена' },
+        error,
+      );
     }
   }
 
   try {
-    const oil = await getBrentClose();
+    const ofz = await getOfz10Series(HISTORY_DAYS);
+    mergePoints(series, 'ofz10', ofz);
+    items.ofz10 = item({
+      ...lastDiffDay(ofz),
+      unit: '%',
+      source: 'ЦБ РФ, кривая бескупонной доходности',
+      url: 'https://www.cbr.ru/hd_base/zcyc_params/',
+    });
+  } catch (error) {
+    warn('ofz10', error.message);
+    items.ofz10 = stale(
+      'ofz10',
+      {
+        value: null,
+        unit: '%',
+        asOf: null,
+        source: 'ЦБ РФ, кривая бескупонной доходности',
+      },
+      error,
+    );
+  }
+
+  try {
+    const brent = await getBrentSeries(HISTORY_DAYS);
+    mergePoints(series, 'oil', brent);
     items.oil = item({
-      ...oil,
+      ...lastClose(brent),
       unit: '$ / барр.',
-      source: 'MOEX (Brent)',
-      url: 'https://www.moex.com/ru/derivatives/commodity.aspx',
+      source: 'Yahoo Finance (Brent)',
+      url: 'https://finance.yahoo.com/quote/BZ=F',
     });
   } catch (error) {
     warn('oil', error.message);
-    const prev = previous?.items?.oil;
-    items.oil = prev
-      ? { ...prev, stale: true, error: String(error.message) }
-      : { value: null, unit: '$ / барр.', asOf: null, source: 'MOEX (Brent)', stale: true, error: String(error.message) };
-  }
-
-  for (const [id, config] of Object.entries({
-    rgbi: { secid: 'RGBI', board: 'SNDX', label: 'RGBI' },
-    mcftr: { secid: 'MCFTR', board: 'RTSI', label: 'MCFTR' },
-  })) {
-    try {
-      const value = await getMoexClose({
-        secid: config.secid,
-        board: config.board,
-        engine: 'stock',
-        market: 'index',
-      });
-      items[id] = item({
-        ...value,
-        unit: 'п.',
-        source: 'MOEX ISS',
-        url: `https://www.moex.com/ru/index/${config.secid}`,
-      });
-    } catch (error) {
-      warn(id, error.message);
-      const prev = previous?.items?.[id];
-      items[id] = prev
-        ? { ...prev, stale: true, error: String(error.message) }
-        : { value: null, unit: 'п.', asOf: null, source: 'MOEX ISS', stale: true, error: String(error.message) };
-    }
+    items.oil = stale(
+      'oil',
+      { value: null, unit: '$ / барр.', asOf: null, source: 'Yahoo Finance (Brent)' },
+      error,
+    );
   }
 
   try {
@@ -821,21 +840,56 @@ async function main() {
     items.btc = item(btc);
   } catch (error) {
     warn('btc', error.message);
-    const prev = previous?.items?.btc;
-    items.btc = prev
-      ? { ...prev, stale: true, error: String(error.message) }
-      : { rub: null, usd: null, change24h: null, asOf: null, source: 'CoinGecko', stale: true, error: String(error.message) };
+    items.btc = stale(
+      'btc',
+      { rub: null, usd: null, change24h: null, asOf: null, source: 'CoinGecko' },
+      error,
+    );
+  }
+
+  try {
+    const btcSeries = await getBtcSeries(HISTORY_DAYS);
+    const points = btcSeries.map((entry, index) => {
+      const prev = btcSeries[index - 1] || null;
+      return {
+        date: entry.date,
+        rub: entry.rub,
+        usd: entry.usd,
+        change24h: prev && prev.rub ? round((entry.rub / prev.rub - 1) * 100, 2) : null,
+      };
+    });
+    mergePoints(series, 'btc', points);
+  } catch (error) {
+    warn('btc-history', error.message);
   }
 
   try {
     const cpi = await getCpi();
     items.cpi = item(cpi);
+    const cpiSeries = await getCpiSeries(61);
+    mergePoints(series, 'cpi', cpiSeries);
   } catch (error) {
     warn('cpi', error.message);
-    const prev = previous?.items?.cpi;
-    items.cpi = prev
-      ? { ...prev, stale: true, error: String(error.message) }
-      : { yoy: null, mom: null, asOf: null, source: 'Росстат', stale: true, error: String(error.message) };
+    items.cpi = stale('cpi', { yoy: null, mom: null, asOf: null, source: 'Росстат' }, error);
+  }
+
+  try {
+    const { points, url } = await getUnemploymentSeries();
+    mergePoints(series, 'unemployment', points);
+    const last = points[points.length - 1];
+    items.unemployment = item({
+      ...lastDiff(points),
+      unit: '%',
+      source: 'Росстат (через roschart.ru)',
+      url,
+    });
+  } catch (error) {
+    warn('unemployment', error.message);
+    items.unemployment = stale(
+      'unemployment',
+      { value: null, unit: '%', asOf: null, source: 'Росстат' },
+      error,
+    );
   }
 
   const order = [
@@ -845,12 +899,12 @@ async function main() {
     'btc',
     'gold',
     'silver',
-    'oil',
     'platinum',
+    'oil',
     'keyRate',
+    'ofz10',
     'cpi',
-    'rgbi',
-    'mcftr',
+    'unemployment',
   ];
   const sortedItems = {};
   for (const id of order) sortedItems[id] = items[id];
@@ -867,16 +921,14 @@ async function main() {
   await writeFile(OUT, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf-8');
 
   if (WRITE_HISTORY) {
-    let baseSeries = previousHistory?.series || {};
-    if (BACKFILL > 0) {
-      baseSeries = await backfillHistory(baseSeries, BACKFILL);
-    }
+    const merged = mergeHistory({ series }, sortedItems);
+    const kept = Object.fromEntries(order.filter((id) => merged[id]).map((id) => [id, merged[id]]));
     const history = {
       updatedAt: now.iso,
-      series: mergeHistory({ series: baseSeries }, sortedItems),
+      series: kept,
     };
     await mkdir(dirname(HISTORY), { recursive: true });
-    await writeFile(HISTORY, `${JSON.stringify(history, null, 2)}\n`, 'utf-8');
+    await writeFile(HISTORY, stringifyHistory(history), 'utf-8');
   }
 
   if (PRINT_JSON) {
@@ -887,24 +939,28 @@ async function main() {
       usd: 'USD',
       eur: 'EUR',
       cny: 'CNY',
-      gold: 'Золото (MOEX)',
-      silver: 'Серебро (MOEX)',
+      gold: 'Золото (ЦБ)',
+      silver: 'Серебро (ЦБ)',
+      platinum: 'Платина (ЦБ)',
       oil: 'Нефть Brent',
-      platinum: 'Платина (MOEX)',
-      rgbi: 'RGBI',
-      mcftr: 'MCFTR',
+      ofz10: 'ОФЗ 10 лет',
+      unemployment: 'Безработица',
       btc: 'BTC',
       cpi: 'ИПЦ',
     };
     console.log(`\nСрез: ${now.date} ${now.time} МСК\n`);
     for (const id of order) {
       const entry = sortedItems[id];
-      const stale = entry?.stale ? '  [stale]' : '';
+      const isStale = entry?.stale ? '  [stale]' : '';
       console.log(
         `${labels[id].padEnd(18)} ${formatValue(id, entry).padEnd(28)} ` +
-          `asOf ${String(entry?.asOf ?? '—').padEnd(20)} ${entry?.source ?? ''}${stale}`,
+          `asOf ${String(entry?.asOf ?? '—').padEnd(20)} ${entry?.source ?? ''}${isStale}`,
       );
     }
+    const counts = Object.entries(series)
+      .map(([id, points]) => `${id}=${points.length}`)
+      .join(' ');
+    console.log(`\nИстория: ${counts}`);
     if (warnings.length) {
       console.log(`\nПредупреждений: ${warnings.length}`);
     }

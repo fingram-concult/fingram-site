@@ -6,20 +6,20 @@ export const meta = {
   eur: { label: 'Евро', note: 'Официальный курс ЦБ' },
   cny: { label: 'Юань', note: 'Официальный курс ЦБ' },
   btc: { label: 'BTC/RUB', note: 'Биткоин · BTC/USD в подписи' },
-  gold: { label: 'Золото', note: 'MOEX, рубли за грамм' },
-  silver: { label: 'Серебро', note: 'MOEX, рубли за грамм' },
-  oil: { label: 'Нефть Brent', note: 'MOEX, доллары за баррель' },
-  platinum: { label: 'Платина', note: 'MOEX, рубли за грамм' },
+  gold: { label: 'Золото', note: 'ЦБ, учётная цена, ₽ за грамм' },
+  silver: { label: 'Серебро', note: 'ЦБ, учётная цена, ₽ за грамм' },
+  platinum: { label: 'Платина', note: 'ЦБ, учётная цена, ₽ за грамм' },
+  oil: { label: 'Нефть Brent', note: 'Фьючерс, доллары за баррель' },
   keyRate: { label: 'Ключевая ставка', note: 'Денежно-кредитная политика ЦБ' },
+  ofz10: { label: 'ОФЗ 10 лет', note: 'Доходность, % годовых' },
   cpi: { label: 'Инфляция (ИПЦ)', note: 'Год к году и месяц к месяцу' },
-  rgbi: { label: 'RGBI', note: 'Индекс гособлигаций' },
-  mcftr: { label: 'MCFTR', note: 'Полная доходность рынка' },
+  unemployment: { label: 'Безработица', note: 'Уровень безработицы, %' },
 };
 
 export const groups = [
   { title: 'Валюты', note: 'Курсы ЦБ и биткоин', ids: ['usd', 'eur', 'cny', 'btc'] },
-  { title: 'Сырьё', note: 'Биржевые цены MOEX', ids: ['gold', 'silver', 'oil', 'platinum'] },
-  { title: 'Макро', note: 'Ставка, инфляция и индексы', ids: ['keyRate', 'cpi', 'rgbi', 'mcftr'] },
+  { title: 'Сырьё', note: 'Металлы ЦБ и нефть', ids: ['gold', 'silver', 'platinum', 'oil'] },
+  { title: 'Ставки и макро', note: 'Ставка, гособлигации, инфляция, занятость', ids: ['keyRate', 'ofz10', 'cpi', 'unemployment'] },
 ];
 
 export const tickerIds = groups.flatMap((group) => group.ids);
@@ -63,10 +63,10 @@ function compact(value) {
   }).format(Number(value));
 }
 
-function digitsFor(id) {
+export function digitsFor(id) {
   if (id === 'usd' || id === 'eur' || id === 'cny') return 4;
-  if (id === 'silver' || id === 'oil' || id === 'rgbi' || id === 'mcftr') return 2;
-  if (id === 'cpi' || id === 'keyRate') return 2;
+  if (id === 'silver' || id === 'oil') return 2;
+  if (id === 'cpi' || id === 'keyRate' || id === 'ofz10' || id === 'unemployment') return 2;
   return 0;
 }
 
@@ -122,8 +122,9 @@ export function rangeOf(id, stats) {
   if (id === 'gold' || id === 'silver' || id === 'platinum') {
     return `${f(stats.min)}–${f(stats.max)} ₽/г`;
   }
-  if (id === 'rgbi' || id === 'mcftr') return `${f(stats.min)}–${f(stats.max)} п.`;
-  if (id === 'keyRate' || id === 'cpi') return `${f(stats.min)}–${f(stats.max)}%`;
+  if (id === 'keyRate' || id === 'cpi' || id === 'ofz10' || id === 'unemployment') {
+    return `${f(stats.min)}–${f(stats.max)}%`;
+  }
   return null;
 }
 
@@ -135,26 +136,29 @@ export function valueOf(id, item) {
   if (id === 'oil') return `$${fmt(item.value, 2)}`;
   if (id === 'btc') return `${fmt(item.rub, 0)} ₽`;
   if (id === 'keyRate') return `${fmt(item.value, 2)}%`;
-  if (id === 'rgbi' || id === 'mcftr') return `${fmt(item.value, 2)} п.`;
+  if (id === 'ofz10') return `${fmt(item.value, 2)}%`;
+  if (id === 'unemployment') return `${fmt(item.value, 1)}%`;
   if (id === 'cpi') return `${fmt(item.yoy, 2)}%`;
   return '—';
 }
 
 export function subOf(id, item) {
   if (id === 'usd' || id === 'eur' || id === 'cny') return `на ${item.asOf} · ЦБ`;
-  if (id === 'gold' || id === 'silver' || id === 'platinum') return `закрытие ${item.asOf}`;
+  if (id === 'gold' || id === 'silver' || id === 'platinum') return `ЦБ, на ${item.asOf}`;
   if (id === 'oil') return `Brent · закрытие ${item.asOf}`;
   if (id === 'btc') {
     return `$${fmt(item.usd, 0)} · BTC/USD · ${String(item.asOf || '').slice(11, 16)} МСК`;
   }
   if (id === 'keyRate') return `действует с ${item.asOf}`;
-  if (id === 'rgbi' || id === 'mcftr') return `закрытие ${item.asOf}`;
+  if (id === 'ofz10') return `кривая ЦБ на ${item.asOf}`;
+  if (id === 'unemployment') return `${String(item.asOf || '').slice(0, 4)} год · Росстат`;
   if (id === 'cpi') return monthLabel(item.asOf);
   return '';
 }
 
 export function changeOf(id, item, points) {
   let value = null;
+  let unit = 'pct';
   if (id === 'usd' || id === 'eur' || id === 'cny') {
     const series = (points || [])
       .map((point) => Number(point.value))
@@ -162,15 +166,35 @@ export function changeOf(id, item, points) {
     if (series.length >= 2) {
       value = (series[series.length - 1] / series[series.length - 2] - 1) * 100;
     }
-  } else if (['gold', 'silver', 'oil', 'platinum', 'rgbi', 'mcftr'].includes(id)) {
+  } else if (['gold', 'silver', 'oil', 'platinum'].includes(id)) {
     value = item.changeDay;
+  } else if (id === 'ofz10') {
+    value = item.changeDay;
+    unit = 'pp';
+  } else if (id === 'unemployment') {
+    value = item.changePrev;
+    unit = 'pp';
   } else if (id === 'btc') {
     value = item.change24h;
   } else if (id === 'cpi') {
     value = item.mom;
   }
   if (!Number.isFinite(Number(value))) return null;
-  return { text: id === 'cpi' ? `м/м ${signed(value)}` : signed(value), value: Number(value) };
+  const text =
+    unit === 'pp'
+      ? `${id === 'unemployment' ? 'г/г ' : ''}${signedPoints(value)}`
+      : id === 'cpi'
+        ? `м/м ${signed(value)}`
+        : signed(value);
+  return { text, value: Number(value) };
+}
+
+export function unitOf(id) {
+  if (id === 'usd' || id === 'eur' || id === 'cny' || id === 'btc') return '₽';
+  if (id === 'gold' || id === 'silver' || id === 'platinum') return '₽/г';
+  if (id === 'oil') return '$/барр.';
+  if (id === 'cpi') return '% г/г';
+  return '%';
 }
 
 export function buildCards() {
@@ -178,12 +202,14 @@ export function buildCards() {
   return indicators.order.map((id) => {
     const item = items[id];
     const raw = history.series?.[id] || [];
-    const points = id === 'cpi' ? raw.slice(-12) : raw.slice(-30);
+    const isMonthly = id === 'cpi';
+    const isAnnual = id === 'unemployment';
+    const points = isMonthly ? raw.slice(-13) : isAnnual ? raw.slice(-10) : raw.slice(-30);
     const field = id === 'btc' ? 'rub' : id === 'cpi' ? 'yoy' : 'value';
-    const mode = id === 'cpi' || id === 'keyRate' ? 'points' : 'relative';
+    const mode = id === 'cpi' || id === 'keyRate' || isAnnual ? 'points' : 'relative';
     const stats = periodStats(points, field, mode);
     const trend = stats ? (stats.change > 0 ? 'up' : stats.change < 0 ? 'down' : 'flat') : 'flat';
-    const periodLabel = id === 'cpi' ? '12 месяцев' : '30 дней';
+    const periodLabel = isMonthly ? '12 месяцев' : isAnnual ? '10 лет' : '30 дней';
     const periodChange = stats
       ? mode === 'points'
         ? signedPoints(stats.change)

@@ -3,7 +3,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import IndicatorCard from '../components/IndicatorCard.astro';
 import MarketTicker from '../components/MarketTicker.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
-import { groups, buildCards, updatedAt } from '../lib/indicators.js';
+import history from '../data/indicators-history.json';
+import { groups, buildCards, updatedAt, digitsFor, unitOf } from '../lib/indicators.js';
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
 const cards = buildCards();
@@ -17,11 +18,25 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
   hour: '2-digit',
   minute: '2-digit',
 });
+
+const staleLabels = cards.filter((card) => card.item?.stale).map((card) => card.label);
+
+const chartConfig = {};
+for (const card of cards) {
+  const id = card.id;
+  chartConfig[id] = {
+    label: card.label,
+    note: card.note,
+    unit: unitOf(id),
+    digits: digitsFor(id),
+    points: ['cpi', 'unemployment', 'keyRate', 'ofz10'].includes(id) ? 'points' : 'relative',
+  };
+}
 ---
 
 <BaseLayout
   title="Индикаторы рынка"
-  description="Ключевая ставка, курсы ЦБ, золото, серебро, нефть, платина, RGBI, MCFTR, биткоин и инфляция — с источниками и датами."
+  description="Ключевая ставка, курсы ЦБ, золото, серебро, платина, нефть Brent, доходность ОФЗ 10 лет, инфляция и безработица — с источниками и датами."
 >
   <section class="section ind-page">
     <div class="container">
@@ -39,7 +54,15 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
           Двенадцать показателей, которые задают контекст для личных финансов: валюты, сырьё
           и макропараметры — с источниками и датами.
         </p>
-        <p class="ind-updated">Обновлено: {updatedLabel} МСК</p>
+        <p class="ind-updated">
+          Обновлено: {updatedLabel} МСК
+          {staleLabels.length > 0 && (
+            <span class="ind-stale">
+              · {staleLabels.length} из {cards.length} без свежих данных: {staleLabels.join(', ')}
+            </span>
+          )}
+        </p>
+        <p class="ind-hint">Нажмите на карточку, чтобы открыть график за месяц, год, пять лет или всю историю.</p>
       </div>
 
       <MarketTicker />
@@ -55,6 +78,7 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
               const card = cardById[id];
               return (
                 <IndicatorCard
+                  id={card.id}
                   label={card.label}
                   note={card.note}
                   value={card.value}
@@ -78,10 +102,11 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
         <h2>Как это читать</h2>
         <p>
           У каждого показателя своя дата актуальности. Курсы ЦБ действуют на указанный день,
-          золото, серебро, платина и индексы — закрытие последней завершённой торговой сессии,
-          нефть — расчётная цена ближайшего фьючерса Brent, BTC — цена на момент снимка,
-          ИПЦ — последний опубликованный месяц. Поэтому «30 дней» на графике — это последние
-          тридцать доступных точек, а не обязательно тридцать календарных дней.
+          золото, серебро и платина — учётные цены ЦБ на дату, доходность ОФЗ 10 лет и нефть —
+          последняя завершённая торговая сессия, BTC — цена на момент снимка, ИПЦ — последний
+          опубликованный месяц, безработица — годовой уровень Росстата. Поэтому «30 дней»
+          на графике — это последние тридцать доступных точек, а не обязательно тридцать
+          календарных дней.
         </p>
         <p>
           Пунктирная линия на графике — значение на начало периода. Изменение за период
@@ -90,9 +115,29 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
         </p>
         <p class="ind-disclaimer">
           Данные носят информационный характер и не являются инвестиционной рекомендацией.
-          Источники: ЦБ РФ, MOEX ISS, CoinGecko, Росстат (через roschart.ru).
+          Источники: ЦБ РФ, Yahoo Finance, CoinGecko, Росстат (через roschart.ru).
         </p>
       </div>
+
+      <dialog id="ind-chart" class="ind-dialog" aria-labelledby="ind-chart-title">
+        <div class="ind-dialog__head">
+          <div>
+            <h3 id="ind-chart-title">График</h3>
+            <p class="ind-dialog__sub" id="ind-chart-sub"></p>
+          </div>
+          <button type="button" class="ind-dialog__close" data-chart-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="ind-dialog__periods" role="group" aria-label="Период графика">
+          <button type="button" data-range="30">1 месяц</button>
+          <button type="button" data-range="365">1 год</button>
+          <button type="button" data-range="1825">5 лет</button>
+          <button type="button" data-range="0">всё</button>
+        </div>
+        <div class="ind-dialog__chart" id="ind-chart-body"></div>
+        <p class="ind-dialog__stats" id="ind-chart-stats"></p>
+      </dialog>
+
+      <script type="application/json" id="ind-config" set:html={JSON.stringify(chartConfig)} />
 
       <div class="ind-links">
         <a class="btn btn-ghost" href={base + 'tools/'}>← Все инструменты</a>
@@ -101,6 +146,201 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  const configEl = document.getElementById('ind-config');
+  const dialog = document.getElementById('ind-chart');
+
+  if (configEl && dialog) {
+    const CONFIG = JSON.parse(configEl.textContent || '{}');
+    const SERIES_URL = new URL(`${import.meta.env.BASE_URL}indicators-history.json`, window.location.href).href;
+    let seriesPromise = null;
+    let seriesCache = null;
+
+    const loadSeries = () => {
+      if (seriesCache) return Promise.resolve(seriesCache);
+      if (!seriesPromise) {
+        seriesPromise = fetch(SERIES_URL)
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+          })
+          .then((json) => {
+            seriesCache = json.series || {};
+            return seriesCache;
+          })
+          .catch((error) => {
+            seriesPromise = null;
+            throw error;
+          });
+      }
+      return seriesPromise;
+    };
+    const titleEl = document.getElementById('ind-chart-title');
+    const subEl = document.getElementById('ind-chart-sub');
+    const bodyEl = document.getElementById('ind-chart-body');
+    const statsEl = document.getElementById('ind-chart-stats');
+    const rangeButtons = [...dialog.querySelectorAll('[data-range]')];
+
+    let currentId = null;
+    let currentRange = 365;
+
+    const toDate = (d) => new Date(`${d.length === 7 ? `${d}-01` : d}T00:00:00Z`);
+    const nf = (v, digits) =>
+      new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }).format(v);
+
+    function dateLabel(d) {
+      const dt = toDate(d);
+      if (d.length === 7) {
+        return dt.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+      }
+      return dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    }
+
+    function sliceRange(points, days) {
+      if (!days || points.length < 2) return points;
+      const last = toDate(points[points.length - 1][0]);
+      const cutoff = new Date(last.getTime() - days * 24 * 60 * 60 * 1000);
+      return points.filter((point) => toDate(point[0]) >= cutoff);
+    }
+
+    function draw(points, cfg) {
+      const W = Math.max(Math.round(bodyEl.clientWidth || 760), 320);
+      const H = 320;
+      const padL = 14;
+      const padR = 74;
+      const padT = 18;
+      const padB = 30;
+      const values = points.map((point) => point[1]);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const span = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
+      const xFor = (i) => padL + (i / (points.length - 1)) * (W - padL - padR);
+      const yFor = (v) => padT + (1 - (v - min) / span) * (H - padT - padB);
+      const coords = points.map((point, i) => [xFor(i), yFor(point[1])]);
+      const line = coords
+        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+        .join(' ');
+      const area = `${line} L${xFor(points.length - 1).toFixed(1)},${H - padB} L${padL},${H - padB} Z`;
+      const baseY = yFor(points[0][1]);
+      const gridValues = [max, (max + min) / 2, min];
+      const grid = gridValues
+        .map(
+          (v) =>
+            `<line x1="${padL}" y1="${yFor(v).toFixed(1)}" x2="${W - padR}" y2="${yFor(v).toFixed(1)}" class="grid" />` +
+            `<text x="${W - padR + 8}" y="${(yFor(v) + 4).toFixed(1)}" class="axis">${nf(v, cfg.digits)}</text>`,
+        )
+        .join('');
+      const startLabel = dateLabel(points[0][0]);
+      const endLabel = dateLabel(points[points.length - 1][0]);
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График ${cfg.label}">
+          ${grid}
+          <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${W - padR}" y2="${baseY.toFixed(1)}" class="baseline" />
+          <path d="${area}" class="area" />
+          <path d="${line}" class="line" />
+          <circle cx="${coords[coords.length - 1][0].toFixed(1)}" cy="${coords[coords.length - 1][1].toFixed(1)}" r="4" class="dot" />
+          <text x="${padL}" y="${H - 6}" class="axis">${startLabel}</text>
+          <text x="${W - padR}" y="${H - 6}" class="axis end">${endLabel}</text>
+        </svg>`;
+    }
+
+    function render() {
+      const cfg = CONFIG[currentId];
+      const all = (seriesCache && seriesCache[currentId]) || [];
+      const points = sliceRange(all, currentRange);
+      titleEl.textContent = cfg.label;
+      subEl.textContent = cfg.note;
+
+      rangeButtons.forEach((button) => {
+        button.classList.toggle('is-active', Number(button.dataset.range) === currentRange);
+      });
+
+      if (points.length < 2) {
+        bodyEl.innerHTML =
+          '<div class="ind-dialog__empty">За этот период данных слишком мало — выберите «всё».</div>';
+        statsEl.textContent = '';
+        return;
+      }
+
+      bodyEl.innerHTML = draw(points, cfg);
+
+      const first = points[0][1];
+      const last = points[points.length - 1][1];
+      const change =
+        cfg.points === 'points' ? last - first : first === 0 ? 0 : (last / first - 1) * 100;
+      const changeText =
+        cfg.points === 'points'
+          ? `${change > 0 ? '+' : change < 0 ? '−' : ''}${nf(Math.abs(change), 2)} п.п.`
+          : `${change > 0 ? '+' : change < 0 ? '−' : ''}${nf(Math.abs(change), 2)}%`;
+      const min = Math.min(...points.map((point) => point[1]));
+      const max = Math.max(...points.map((point) => point[1]));
+      statsEl.textContent =
+        `за период ${changeText} · минимум ${nf(min, cfg.digits)} · максимум ${nf(max, cfg.digits)} ` +
+        `${cfg.unit} · точек ${points.length} · ${dateLabel(points[0][0])} — ${dateLabel(points[points.length - 1][0])}`;
+    }
+
+    function openChart(id) {
+      if (!CONFIG[id]) return;
+      currentId = id;
+      currentRange = 365;
+      titleEl.textContent = CONFIG[id].label;
+      subEl.textContent = CONFIG[id].note;
+      bodyEl.innerHTML = '<div class="ind-dialog__empty">Загружаю историю…</div>';
+      statsEl.textContent = '';
+      rangeButtons.forEach((button) => {
+        button.classList.toggle('is-active', Number(button.dataset.range) === currentRange);
+      });
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+
+      loadSeries()
+        .then((series) => {
+          if (currentId !== id) return;
+          const size = (series[id] || []).length;
+          currentRange = size > 40 ? 365 : 0;
+          render();
+        })
+        .catch(() => {
+          bodyEl.innerHTML =
+            '<div class="ind-dialog__empty">Не удалось загрузить историю. Обновите страницу.</div>';
+        });
+    }
+
+    document.querySelectorAll('.ind-card[data-ind-id]').forEach((card) => {
+      const open = () => openChart(card.dataset.indId);
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('a')) return;
+        open();
+      });
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        }
+      });
+    });
+
+    rangeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        currentRange = Number(button.dataset.range);
+        render();
+      });
+    });
+
+    dialog.querySelector('[data-chart-close]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    window.addEventListener('resize', () => {
+      if (dialog.open && currentId && seriesCache) render();
+    });
+  }
+</script>
 
 <style>
   .ind-page {
@@ -122,6 +362,151 @@ const updatedLabel = new Date(updatedAt).toLocaleString('ru-RU', {
     color: var(--muted);
     font-size: 13px;
     margin: 0;
+  }
+
+  .ind-stale {
+    color: var(--warning);
+  }
+
+  .ind-hint {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 4px 0 0;
+  }
+
+  .ind-dialog {
+    width: min(900px, calc(100vw - 32px));
+    max-width: 100%;
+    padding: 20px 22px 18px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface, #fff);
+    color: var(--text, inherit);
+  }
+
+  .ind-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+  }
+
+  .ind-dialog__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .ind-dialog__head h3 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .ind-dialog__sub {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .ind-dialog__close {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .ind-dialog__periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 10px;
+  }
+
+  .ind-dialog__periods button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .ind-dialog__periods button.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .ind-dialog__chart {
+    margin-top: 6px;
+  }
+
+  .ind-dialog__chart svg {
+    display: block;
+    width: 100%;
+    height: 320px;
+  }
+
+  .ind-dialog__chart :global(.line) {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .ind-dialog__chart :global(.area) {
+    fill: var(--accent-soft);
+    opacity: 0.55;
+  }
+
+  .ind-dialog__chart :global(.dot) {
+    fill: var(--accent);
+  }
+
+  .ind-dialog__chart :global(.grid) {
+    stroke: var(--border);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+  }
+
+  .ind-dialog__chart :global(.baseline) {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+    opacity: 0.6;
+  }
+
+  .ind-dialog__chart :global(.axis) {
+    fill: var(--muted);
+    font-size: 11px;
+    font-family: inherit;
+  }
+
+  .ind-dialog__chart :global(.axis.end) {
+    text-anchor: end;
+  }
+
+  .ind-dialog__stats {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .ind-dialog__chart :global(.ind-dialog__empty) {
+    display: grid;
+    place-items: center;
+    min-height: 180px;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    color: var(--muted);
+    font-size: 14px;
   }
 
   .ind-group {

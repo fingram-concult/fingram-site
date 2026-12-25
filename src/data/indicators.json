@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-11-17T19:26:48+03:00",
-  "updatedDate": "2026-11-17",
+  "updatedAt": "2026-12-25T12:44:51+03:00",
+  "updatedDate": "2026-12-25",
   "order": [
     "usd",
     "eur",
@@ -8,94 +8,103 @@
     "btc",
     "gold",
     "silver",
-    "oil",
     "platinum",
+    "oil",
     "keyRate",
+    "ofz10",
     "cpi",
-    "rgbi",
-    "mcftr"
+    "unemployment"
   ],
   "items": {
     "usd": {
-      "value": 82.4529,
+      "value": 82.0458,
       "unit": "₽",
-      "asOf": "2026-11-18",
+      "asOf": "2026-12-25",
       "source": "ЦБ РФ (cbr-xml-daily.ru)",
       "url": "https://www.cbr-xml-daily.ru/daily_json.js",
       "stale": false
     },
     "eur": {
-      "value": 90.8136,
+      "value": 87.6085,
       "unit": "₽",
-      "asOf": "2026-11-18",
+      "asOf": "2026-12-25",
       "source": "ЦБ РФ (cbr-xml-daily.ru)",
       "url": "https://www.cbr-xml-daily.ru/daily_json.js",
       "stale": false
     },
     "cny": {
-      "value": 12.3419,
+      "value": 12.2587,
       "unit": "₽",
-      "asOf": "2026-11-18",
+      "asOf": "2026-12-25",
       "source": "ЦБ РФ (cbr-xml-daily.ru)",
       "url": "https://www.cbr-xml-daily.ru/daily_json.js",
       "stale": false
     },
     "btc": {
-      "rub": 5246796,
-      "usd": 64030,
-      "change24h": -1.79,
-      "asOf": "2026-11-17T19:26:50+03:00",
-      "asOfDate": "2026-11-17",
+      "rub": 4116387,
+      "usd": 50199,
+      "change24h": 4.21,
+      "asOf": "2026-12-25T12:45:15+03:00",
+      "asOfDate": "2026-12-25",
       "source": "CoinGecko",
       "url": "https://www.coingecko.com/en/coins/bitcoin",
       "stale": false
     },
     "gold": {
-      "asOf": "2026-11-16",
-      "value": 10399,
-      "changeDay": 0.41,
-      "changeMonth": -7.03,
+      "asOf": "2026-12-25",
+      "value": 9448.05,
+      "changeDay": -1.06,
+      "changeMonth": -2.48,
       "unit": "₽/г",
-      "source": "MOEX",
-      "url": "https://www.moex.com/ru/issue.aspx?board=CETS&code=GLDRUB_TOM",
+      "source": "ЦБ РФ, учётная цена",
+      "url": "https://www.cbr.ru/hd_base/metall/",
       "stale": false
     },
     "silver": {
-      "asOf": "2026-11-16",
-      "value": 127,
-      "changeDay": -3.39,
-      "changeMonth": -17.77,
+      "asOf": "2026-12-25",
+      "value": 109.05,
+      "changeDay": 0.41,
+      "changeMonth": -2.9,
       "unit": "₽/г",
-      "source": "MOEX",
-      "url": "https://www.moex.com/ru/issue.aspx?board=CETS&code=SLVRUB_TOM",
-      "stale": false
-    },
-    "oil": {
-      "asOf": "2026-11-16",
-      "value": 93.84,
-      "changeDay": -2.82,
-      "changeMonth": -10.05,
-      "unit": "$ / барр.",
-      "source": "MOEX (Brent)",
-      "url": "https://www.moex.com/ru/derivatives/commodity.aspx",
+      "source": "ЦБ РФ, учётная цена",
+      "url": "https://www.cbr.ru/hd_base/metall/",
       "stale": false
     },
     "platinum": {
-      "asOf": "2026-11-16",
-      "value": 3843.9,
-      "changeDay": -2.19,
-      "changeMonth": -11.62,
+      "asOf": "2026-12-25",
+      "value": 3487.87,
+      "changeDay": 1.11,
+      "changeMonth": -1.68,
       "unit": "₽/г",
-      "source": "MOEX",
-      "url": "https://www.moex.com/ru/issue.aspx?board=CETS&code=PLTRUB_TOM",
+      "source": "ЦБ РФ, учётная цена",
+      "url": "https://www.cbr.ru/hd_base/metall/",
+      "stale": false
+    },
+    "oil": {
+      "asOf": "2026-12-24",
+      "value": 90.8,
+      "changeDay": 0.17,
+      "changeMonth": -0.66,
+      "unit": "$ / барр.",
+      "source": "Yahoo Finance (Brent)",
+      "url": "https://finance.yahoo.com/quote/BZ=F",
       "stale": false
     },
     "keyRate": {
       "value": 14,
       "unit": "%",
-      "asOf": "2026-11-17",
+      "asOf": "2026-12-25",
       "source": "ЦБ РФ",
       "url": "https://www.cbr.ru/hd_base/KeyRate/",
+      "stale": false
+    },
+    "ofz10": {
+      "asOf": "2026-12-24",
+      "value": 17.34,
+      "changeDay": 0.02,
+      "unit": "%",
+      "source": "ЦБ РФ, кривая бескупонной доходности",
+      "url": "https://www.cbr.ru/hd_base/zcyc_params/",
       "stale": false
     },
     "cpi": {
@@ -105,28 +114,23 @@
       "datasetId": "ipc-mes-09-2026-indeksy-potrebitelskih-cen-na-tovary-i-uslug",
       "source": "Росстат (через roschart.ru)",
       "url": "https://roschart.ru/dataset/ipc-mes-09-2026-indeksy-potrebitelskih-cen-na-tovary-i-uslug",
-      "stale": false
+      "stale": true,
+      "error": "HTTP 429 Too Many Requests: {\"ok\":false,\"error\":\"пробные 10 запросов без ключа закончились. Бесплатный ключ — после регистрации: https:\\/\\/roschart.ru\\/kabinet\\/registraciya\",\"code\":\"trial"
     },
-    "rgbi": {
-      "asOf": "2026-11-16",
-      "value": 111.85,
-      "changeDay": -0.1,
-      "changeMonth": 0.17,
-      "unit": "п.",
-      "source": "MOEX ISS",
-      "url": "https://www.moex.com/ru/index/RGBI",
-      "stale": false
-    },
-    "mcftr": {
-      "asOf": "2026-11-16",
-      "value": 7140.02,
-      "changeDay": -1.37,
-      "changeMonth": 2.11,
-      "unit": "п.",
-      "source": "MOEX ISS",
-      "url": "https://www.moex.com/ru/index/MCFTR",
+    "unemployment": {
+      "asOf": "2025-12-31",
+      "value": 2.2,
+      "changePrev": -0.3,
+      "unit": "%",
+      "source": "Росстат (через roschart.ru)",
+      "url": "https://roschart.ru/pokazateli/uroven-bezraboticy-po-godam",
       "stale": false
     }
   },
-  "warnings": []
+  "warnings": [
+    {
+      "source": "cpi",
+      "message": "HTTP 429 Too Many Requests: {\"ok\":false,\"error\":\"пробные 10 запросов без ключа закончились. Бесплатный ключ — после регистрации: https:\\/\\/roschart.ru\\/kabinet\\/registraciya\",\"code\":\"trial"
+    }
+  ]
 }
