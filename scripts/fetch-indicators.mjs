@@ -436,10 +436,8 @@ async function getBtcSeries(days = 30) {
 }
 
 /* ------------------------------------------------------------------ */
-/* CPI (Rosstat via roschart)                                          */
+/* CPI (Rosstat monthly index, roschart HTML table)                     */
 /* ------------------------------------------------------------------ */
-
-const ROSCHART_HEADERS = ROSCHART_KEY ? { 'X-API-Key': ROSCHART_KEY } : {};
 
 function isNextMonth(prev, next) {
   const [py, pm] = prev.split('-').map(Number);
@@ -447,33 +445,26 @@ function isNextMonth(prev, next) {
   return (ny === py && nm === pm + 1) || (ny === py + 1 && pm === 12 && nm === 1);
 }
 
-async function loadCpiDataset() {
-  const catalog = await fetchJson(
-    `https://roschart.ru/api/catalog?group=${ROSCHART_GROUP}&limit=1`,
-    { headers: ROSCHART_HEADERS },
-  );
-  const dsId = catalog.items?.[0]?.ds_id;
-  if (!dsId) throw new Error('no dataset in roschart catalog');
-
-  const dataset = await fetchJson(
-    `https://roschart.ru/api/dataset/${encodeURIComponent(dsId)}?max_series=1`,
-    { headers: ROSCHART_HEADERS },
-  );
-  const periods = dataset.dataset?.periods || [];
-  const values = dataset.dataset?.series?.[0]?.values || [];
-  const size = Math.min(periods.length, values.length);
-  if (!size) throw new Error('empty roschart dataset');
-
-  const tailPeriods = periods.slice(periods.length - size);
-  const tailValues = values.slice(values.length - size);
+async function getCpiMonthly() {
+  const url = 'https://roschart.ru/indeks-potrebitelskih-cen';
+  const html = await fetchText(url, { timeout: 40000, retries: 2 });
   const pairs = [];
-  for (let i = 0; i < size; i += 1) {
-    const value = num(tailValues[i]);
-    if (tailValues[i] === null || !Number.isFinite(value)) continue;
-    pairs.push({ period: tailPeriods[i], value });
+  for (const chunk of html.split('<tr')) {
+    const cells = [...chunk.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) =>
+      m[1].replace(/<[^>]+>/g, '').trim(),
+    );
+    if (cells.length < 13) continue;
+    const year = cells[0];
+    if (!/^\d{4}$/.test(year)) continue;
+    for (let month = 1; month <= 12; month += 1) {
+      const value = num(cells[month]);
+      if (!Number.isFinite(value) || value <= 0) continue;
+      pairs.push({ period: `${year}-${String(month).padStart(2, '0')}`, value: round(value, 2) });
+    }
   }
-  if (!pairs.length) throw new Error('no numeric CPI values');
-  return { dsId, pairs };
+  pairs.sort((a, b) => a.period.localeCompare(b.period));
+  if (pairs.length < 24) throw new Error('no CPI rows in roschart table');
+  return { pairs, url };
 }
 
 function consecutiveMonths(pairs) {
@@ -490,7 +481,7 @@ function yoyFromMonths(window) {
 }
 
 async function getCpi() {
-  const { dsId, pairs } = await loadCpiDataset();
+  const { pairs, url } = await getCpiMonthly();
   const last = pairs[pairs.length - 1];
   const mom = round(last.value - 100, 2);
 
@@ -498,24 +489,21 @@ async function getCpi() {
   let yoy = null;
   if (last12.length === 12 && consecutiveMonths(last12)) {
     yoy = yoyFromMonths(last12);
-  } else if (last12.length === 12) {
-    warn('cpi', 'last 12 months are not consecutive, YoY skipped');
   } else {
-    warn('cpi', `only ${last12.length} months available, YoY skipped`);
+    warn('cpi', `${last12.length} months in window, YoY skipped`);
   }
 
   return {
     yoy,
     mom,
     asOf: last.period,
-    datasetId: dsId,
     source: 'Росстат (через roschart.ru)',
-    url: `https://roschart.ru/dataset/${dsId}`,
+    url,
   };
 }
 
-async function getCpiSeries(months = 60) {
-  const { pairs } = await loadCpiDataset();
+async function getCpiSeries() {
+  const { pairs } = await getCpiMonthly();
   const points = [];
   for (let i = 11; i < pairs.length; i += 1) {
     const window = pairs.slice(i - 11, i + 1);
@@ -526,7 +514,7 @@ async function getCpiSeries(months = 60) {
       mom: round(pairs[i].value - 100, 2),
     });
   }
-  return points.slice(-months);
+  return points;
 }
 
 /* ------------------------------------------------------------------ */
@@ -639,9 +627,10 @@ function historyPoint(id, entry) {
 
 const HISTORY_MONTHS = Math.round(HISTORY_DAYS / 30) + 2;
 
-function trimHistory(points) {
+function trimHistory(points, id = null) {
   if (!points.length) return points;
   const sorted = [...points].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (id === 'cpi' || id === 'unemployment') return sorted;
   if (sorted.length <= 100) return sorted;
   const lastDate = String(sorted[sorted.length - 1].date);
   const lastMonth = lastDate.length === 7 ? `${lastDate}-01` : lastDate.slice(0, 10);
@@ -661,7 +650,7 @@ function mergeHistory(previous, items) {
     if (!point || !point.date) continue;
     const current = (series[id] || []).filter((p) => String(p.date) !== String(point.date));
     current.push(point);
-    series[id] = trimHistory(current);
+    series[id] = trimHistory(current, id);
   }
   return series;
 }
@@ -710,7 +699,7 @@ function mergePoints(series, id, points) {
   if (!points || !points.length) return;
   const incomingDates = new Set(points.map((point) => String(point.date)));
   const kept = (series[id] || []).filter((point) => !incomingDates.has(String(point.date)));
-  series[id] = trimHistory([...kept, ...points]);
+  series[id] = trimHistory([...kept, ...points], id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -866,7 +855,7 @@ async function main() {
   try {
     const cpi = await getCpi();
     items.cpi = item(cpi);
-    const cpiSeries = await getCpiSeries(61);
+    const cpiSeries = await getCpiSeries();
     mergePoints(series, 'cpi', cpiSeries);
   } catch (error) {
     warn('cpi', error.message);

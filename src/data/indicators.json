@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T12:44:51+03:00",
+  "updatedAt": "2026-12-25T12:57:04+03:00",
   "updatedDate": "2026-12-25",
   "order": [
     "usd",
@@ -41,13 +41,13 @@
       "stale": false
     },
     "btc": {
-      "rub": 4116387,
-      "usd": 50199,
-      "change24h": 4.21,
-      "asOf": "2026-12-25T12:45:15+03:00",
+      "rub": 4118570.35,
+      "usd": 50198.43,
+      "change24h": 4.09,
+      "asOf": "2026-12-25T12:57:29+03:00",
       "asOfDate": "2026-12-25",
-      "source": "CoinGecko",
-      "url": "https://www.coingecko.com/en/coins/bitcoin",
+      "source": "Binance + ЦБ РФ",
+      "url": "https://www.binance.com/en/trade/BTC_USDT",
       "stale": false
     },
     "gold": {
@@ -108,14 +108,12 @@
       "stale": false
     },
     "cpi": {
-      "yoy": 6.35,
-      "mom": 0.35,
-      "asOf": "2026-09",
-      "datasetId": "ipc-mes-09-2026-indeksy-potrebitelskih-cen-na-tovary-i-uslug",
+      "yoy": 7.28,
+      "mom": 0.81,
+      "asOf": "2026-11",
       "source": "Росстат (через roschart.ru)",
-      "url": "https://roschart.ru/dataset/ipc-mes-09-2026-indeksy-potrebitelskih-cen-na-tovary-i-uslug",
-      "stale": true,
-      "error": "HTTP 429 Too Many Requests: {\"ok\":false,\"error\":\"пробные 10 запросов без ключа закончились. Бесплатный ключ — после регистрации: https:\\/\\/roschart.ru\\/kabinet\\/registraciya\",\"code\":\"trial"
+      "url": "https://roschart.ru/indeks-potrebitelskih-cen",
+      "stale": false
     },
     "unemployment": {
       "asOf": "2025-12-31",
@@ -129,8 +127,12 @@
   },
   "warnings": [
     {
-      "source": "cpi",
-      "message": "HTTP 429 Too Many Requests: {\"ok\":false,\"error\":\"пробные 10 запросов без ключа закончились. Бесплатный ключ — после регистрации: https:\\/\\/roschart.ru\\/kabinet\\/registraciya\",\"code\":\"trial"
+      "source": "btc",
+      "message": "CoinGecko failed: fetch failed; trying Binance"
+    },
+    {
+      "source": "btc-history",
+      "message": "fetch failed"
     }
   ]
 }
