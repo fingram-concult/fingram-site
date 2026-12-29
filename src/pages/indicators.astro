@@ -4,7 +4,7 @@ import IndicatorCard from '../components/IndicatorCard.astro';
 import MarketTicker from '../components/MarketTicker.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import history from '../data/indicators-history.json';
-import { groups, buildCards, updatedAt, digitsFor, unitOf } from '../lib/indicators.js';
+import { groups, buildCards, updatedAt, digitsFor, unitOf, about } from '../lib/indicators.js';
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, '') + '/';
 const cards = buildCards();
@@ -30,6 +30,7 @@ for (const card of cards) {
     unit: unitOf(id),
     digits: digitsFor(id),
     points: ['cpi', 'unemployment', 'keyRate', 'ofz10'].includes(id) ? 'points' : 'relative',
+    about: about[id],
   };
 }
 ---
@@ -128,6 +129,7 @@ for (const card of cards) {
           </div>
           <button type="button" class="ind-dialog__close" data-chart-close aria-label="Закрыть">×</button>
         </div>
+        <div class="ind-dialog__about" id="ind-chart-about"></div>
         <div class="ind-dialog__periods" role="group" aria-label="Период графика">
           <button type="button" data-range="30">1 месяц</button>
           <button type="button" data-range="365">1 год</button>
@@ -185,6 +187,7 @@ for (const card of cards) {
     const bodyEl = document.getElementById('ind-chart-body');
     const statsEl = document.getElementById('ind-chart-stats');
     const readoutEl = document.getElementById('ind-chart-readout');
+    const aboutEl = document.getElementById('ind-chart-about');
     const periodsEl = dialog.querySelector('.ind-dialog__periods');
 
     let currentId = null;
@@ -451,6 +454,13 @@ for (const card of cards) {
       currentRange = null;
       titleEl.textContent = CONFIG[id].label;
       subEl.textContent = CONFIG[id].note;
+      const info = CONFIG[id].about;
+      aboutEl.innerHTML = info
+        ? `<p><b>Что это.</b> ${info.what}</p>` +
+          `<p><b>Зачем смотреть.</b> ${info.why}</p>` +
+          (info.extra ? `<p class="ind-dialog__extra">${info.extra}</p>` : '') +
+          `<p class="ind-dialog__src">Источник: <a href="${info.url}" target="_blank" rel="noopener">${info.src}</a> · ${info.unit}</p>`
+        : '';
       bodyEl.innerHTML = '<div class="ind-dialog__empty">Загружаю историю…</div>';
       statsEl.textContent = '';
       if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -533,6 +543,8 @@ for (const card of cards) {
   .ind-dialog {
     width: min(900px, calc(100vw - 32px));
     max-width: 100%;
+    max-height: 92vh;
+    overflow: auto;
     padding: 20px 22px 18px;
     border: 1px solid var(--border);
     border-radius: 18px;
@@ -587,6 +599,37 @@ for (const card of cards) {
     flex-wrap: wrap;
     gap: 8px;
     margin: 16px 0 10px;
+  }
+
+  .ind-dialog__about {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .ind-dialog__about p {
+    margin: 0 0 4px;
+  }
+
+  .ind-dialog__about b {
+    color: var(--text, inherit);
+    font-weight: 600;
+  }
+
+  .ind-dialog__src {
+    font-size: 12px;
+  }
+
+  .ind-dialog__extra {
+    color: var(--text, inherit);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ind-dialog__src a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border);
   }
 
   .ind-dialog__periods button {
