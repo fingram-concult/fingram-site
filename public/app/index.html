@@ -555,6 +555,12 @@
     <button class="period-btn" onclick="setHistoryPeriod('quarter',this)">Квартал</button>
     <button class="period-btn" onclick="setHistoryPeriod('year',this)">Год</button>
     <button class="period-btn" onclick="setHistoryPeriod('all',this)">Всё время</button>
+    <button class="period-btn" onclick="setHistoryPeriod('custom',this)">Свой период</button>
+  </div>
+  <div class="period-row" id="hist-custom" style="display:none">
+    <input type="date" class="form-input" id="hist-from" style="width:auto;padding:5px 8px;font-size:13px" onchange="applyCustomRange()">
+    <span style="font-size:13px;color:var(--text2)">—</span>
+    <input type="date" class="form-input" id="hist-to" style="width:auto;padding:5px 8px;font-size:13px" onchange="applyCustomRange()">
   </div>
   <div class="card">
     <div class="card-title">По категориям</div>
@@ -1414,6 +1420,11 @@ function getMonthTx() {
 function filterByPeriod(txs, period) {
   const now=new Date(); const y=now.getFullYear(); const m=now.getMonth();
   const to=localDateStr(now); let from;
+  if(period==='custom'){
+    const fromV=document.getElementById('hist-from')?.value||S.histFrom||'';
+    const toV=document.getElementById('hist-to')?.value||S.histTo||'';
+    return txs.filter(t=>t.date>=(fromV||'2000-01-01')&&t.date<=(toV||to));
+  }
   if(period==='month') from=`${y}-${pad(m+1)}-01`;
   else if(period==='quarter'){const q=Math.floor(m/3);from=`${y}-${pad(q*3+1)}-01`;}
   else if(period==='year') from=`${y}-01-01`;
@@ -1862,7 +1873,26 @@ async function submitTransaction() {
 function setHistoryPeriod(period,btn){
   S.histPeriod=period;
   document.querySelectorAll('#page-history .period-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active'); renderHistory();
+  btn.classList.add('active');
+  const row=document.getElementById('hist-custom');
+  if(row){
+    row.style.display = period==='custom' ? 'flex' : 'none';
+    if(period==='custom'){
+      const from=document.getElementById('hist-from'), to=document.getElementById('hist-to');
+      const now=new Date();
+      if(from&&!from.value) from.value=`${now.getFullYear()}-${pad(now.getMonth()+1)}-01`;
+      if(to&&!to.value) to.value=localDateStr(now);
+      S.histFrom=from?.value||''; S.histTo=to?.value||'';
+    }
+  }
+  renderHistory();
+}
+function applyCustomRange(){
+  const from=document.getElementById('hist-from')?.value||'';
+  const to=document.getElementById('hist-to')?.value||'';
+  if(from&&to&&from>to) return showToast('Дата начала позже даты окончания','error');
+  S.histFrom=from; S.histTo=to;
+  renderHistory();
 }
 function renderHistory() {
   const filter=document.getElementById('history-filter')?.value||'all';

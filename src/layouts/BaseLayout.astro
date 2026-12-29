@@ -65,6 +65,15 @@ const siteJsonLd = {
     <meta property="og:locale" content="ru_RU" />
     <meta name="twitter:card" content="summary_large_image" />
 
+    <script is:inline>
+      (function () {
+        var d = new Date();
+        var m = d.getMonth();
+        var inSeason = m === 11 || (m === 0 && d.getDate() <= 10);
+        if (!inSeason) document.documentElement.className += ' no-garland';
+      })();
+    </script>
+
     <script type="application/ld+json" set:html={JSON.stringify(orgJsonLd)} />
     <script type="application/ld+json" set:html={JSON.stringify(siteJsonLd)} />
 
